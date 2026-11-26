@@ -1,5 +1,5 @@
 {
-  "n_products": 3271,
+  "n_products": 3268,
   "feature_columns": [
     "AvgDailyDemand",
     "ActiveDays",
@@ -8,51 +8,51 @@
   ],
   "selected_k": 3,
   "elbow_inertias": {
-    "2": 9386.23,
-    "3": 6969.49,
-    "4": 4808.04,
-    "5": 4038.48,
-    "6": 3427.65,
-    "7": 2847.61,
-    "8": 2361.18
+    "2": 9377.06,
+    "3": 6963.45,
+    "4": 4779.77,
+    "5": 4006.94,
+    "6": 3428.27,
+    "7": 2820.09,
+    "8": 2359.1
   },
   "silhouette_scores": {
-    "2": 0.625,
-    "3": 0.5464,
-    "4": 0.5557,
-    "5": 0.5319,
-    "6": 0.4318,
-    "7": 0.4331,
-    "8": 0.462
+    "2": 0.6224,
+    "3": 0.5468,
+    "4": 0.554,
+    "5": 0.5327,
+    "6": 0.5408,
+    "7": 0.4348,
+    "8": 0.4549
   },
-  "selected_silhouette": 0.5464,
+  "selected_silhouette": 0.5468,
   "cluster_profiles": {
     "cluster_0": {
       "name": "Phổ thông (Nhu cầu thấp - vừa)",
-      "product_count": 2548,
-      "pct_of_total": 77.9,
+      "product_count": 2545,
+      "pct_of_total": 77.88,
       "metrics": {
         "AvgDailyDemand": {
-          "mean": 1.732,
-          "std": 2.1809,
+          "mean": 1.7338,
+          "std": 2.1815,
           "min": 0.0274,
           "max": 18.063
         },
         "ActiveDays": {
-          "mean": 48.7606,
-          "std": 31.0581,
+          "mean": 48.769,
+          "std": 31.0514,
           "min": 10.0,
           "max": 141.0
         },
         "AvgUnitPrice": {
-          "mean": 4.3556,
-          "std": 9.9054,
+          "mean": 4.3242,
+          "std": 9.8568,
           "min": 0.0959,
           "max": 295.0
         },
         "DemandStd": {
-          "mean": 9.8197,
-          "std": 17.7917,
+          "mean": 9.8309,
+          "std": 17.7992,
           "min": 0.1635,
           "max": 219.9759
         }
@@ -61,7 +61,7 @@
     "cluster_1": {
       "name": "Bán chạy (Nhu cầu trung bình - cao, ổn định)",
       "product_count": 676,
-      "pct_of_total": 20.67,
+      "pct_of_total": 20.69,
       "metrics": {
         "AvgDailyDemand": {
           "mean": 11.8848,

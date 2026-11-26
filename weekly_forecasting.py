@@ -1,12 +1,12 @@
 """Weekly Demand Aggregation, Feature Engineering, and Forecasting Pipeline.
 
 Remediated for strict QA compliance:
-  1. Uses the exact same 3,271 modeling products (active days >= 10 in train) as daily pipeline.
+  1. Uses the same training-based product selection as the daily pipeline.
   2. Strict non-overlapping 7-day weeks within each split (WeekEnd <= split end) — zero boundary leakage
      and no partial 5-day final week distortion.
   3. Zero future price leakage (.ffill() + shift(1) only; no .bfill() across splits).
   4. Includes TwoStageWeekly (Hurdle) and L1 HistGradientBoosting alongside Ridge, RF, and XGBoost,
-     plus direct comparison against Daily TwoStageDemand predictions summed over the same test weeks.
+     plus a rolling reference from the selected daily model, when available.
 
 Outputs:
   - data/model/weekly_train.parquet
@@ -24,6 +24,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
+from sklearn.base import clone
 from sklearn.ensemble import (
     HistGradientBoostingClassifier,
     HistGradientBoostingRegressor,
@@ -33,6 +34,7 @@ from sklearn.impute import SimpleImputer
 from sklearn.linear_model import Ridge
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from prediction_artifacts import KEYS, read_aligned_predictions
 
 ROOT = Path(__file__).resolve().parent
 DATA_PROCESSED = ROOT / "data" / "processed"
@@ -70,6 +72,15 @@ def main():
     FIGURE_DIR.mkdir(exist_ok=True, parents=True)
     DATA_MODEL.mkdir(exist_ok=True, parents=True)
 
+    daily_prediction_path = PRED_DIR / "test_predictions.parquet"
+    daily_reference = None
+    if daily_prediction_path.exists():
+        daily_reference, daily_report = read_aligned_predictions(
+            daily_prediction_path, REPORT_DIR / "modeling_report.json", DATA_MODEL,
+            pd.read_parquet(DATA_MODEL / "test.parquet", columns=KEYS + ["DailyDemand"]),
+            "PredictedDemand", "modeling.py",
+        )
+
     print("Loading product daily demand...")
     daily_file = DATA_PROCESSED / "product_daily_demand.parquet"
     daily_df = pd.read_parquet(
@@ -77,6 +88,8 @@ def main():
         columns=["StockCode", "Date", "DailyDemand", "UnitPrice", "InvoiceCount"],
     )
     daily_df["Date"] = pd.to_datetime(daily_df["Date"])
+    if daily_df.duplicated(KEYS).any():
+        raise ValueError("Duplicate product/date keys in product_daily_demand.parquet. Run preprocess.py again.")
 
     # 1. Filter to exact same modeling cohort (MIN_ACTIVE_DAYS >= 10 in training window)
     train_active = (
@@ -86,12 +99,10 @@ def main():
     )
     keep_products = set(train_active[train_active >= MIN_ACTIVE_DAYS].index)
     daily_df = daily_df[daily_df["StockCode"].isin(keep_products)].copy()
-    max_date = daily_df["Date"].max()
 
     # Align Date to Monday of each week and keep only complete 7-day weeks
     daily_df["WeekStart"] = daily_df["Date"] - pd.to_timedelta(daily_df["Date"].dt.dayofweek, unit="D")
     daily_df["WeekEnd"] = daily_df["WeekStart"] + pd.Timedelta(days=6)
-    daily_df = daily_df[daily_df["WeekEnd"] <= max_date].copy()
 
     print(f"Aggregating {len(keep_products)} modeled products to complete 7-day weeks...")
     weekly_df = (
@@ -101,10 +112,15 @@ def main():
             UnitPrice=("UnitPrice", "mean"),
             InvoiceCount=("InvoiceCount", "sum"),
             ActiveDaysInWeek=("DailyDemand", lambda x: int(np.sum(x > 0))),
+            ObservedDays=("Date", "size"),
         )
         .sort_values(["StockCode", "WeekStart"], kind="stable")
         .reset_index(drop=True)
     )
+    weekly_df = weekly_df.loc[weekly_df["ObservedDays"].eq(7)].drop(columns="ObservedDays").copy()
+    week_gaps = weekly_df.groupby("StockCode")["WeekStart"].diff().dropna()
+    if week_gaps.ne(pd.Timedelta(days=7)).any():
+        raise ValueError("Complete weeks must be consecutive per product. Rebuild the daily demand panel.")
 
     # Forward-fill UnitPrice strictly forward in time (NEVER bfill across future splits!)
     weekly_df["_pf"] = weekly_df.groupby("StockCode")["UnitPrice"].ffill()
@@ -136,15 +152,6 @@ def main():
 
     weekly_df["InvoiceCountLag_1W"] = weekly_df.groupby("StockCode")["InvoiceCount"].shift(1)
 
-    # Map ProductCluster fitted strictly on daily train
-    clusters_file = DATA_PROCESSED / "product_clusters.parquet"
-    if clusters_file.exists():
-        clusters_df = pd.read_parquet(clusters_file).reset_index()
-        cluster_map = clusters_df.set_index("StockCode")["ProductCluster"]
-        weekly_df["ProductCluster"] = weekly_df["StockCode"].map(cluster_map).fillna(0).astype(int)
-    else:
-        weekly_df["ProductCluster"] = 0
-
     weekly_df = weekly_df.dropna(subset=["Lag_1W"]).copy()
 
     # Strict non-overlapping split boundaries: neither start nor end of a week may cross a split boundary
@@ -155,17 +162,6 @@ def main():
     train_df = weekly_df[train_mask].copy()
     val_df = weekly_df[val_mask].copy()
     test_df = weekly_df[test_mask].copy()
-
-    # Compute training-only product statistics
-    train_stats = train_df.groupby("StockCode").agg(
-        TrainActiveWeeks=("WeeklyDemand", lambda x: int((x > 0).sum())),
-        TrainTotalSold=("WeeklyDemand", "sum"),
-        TrainAvgPrice=("UnitPrice", "mean"),
-    )
-    for frame in (train_df, val_df, test_df):
-        frame["TrainActiveWeeks"] = frame["StockCode"].map(train_stats["TrainActiveWeeks"]).fillna(0)
-        frame["TrainTotalSold"] = frame["StockCode"].map(train_stats["TrainTotalSold"]).fillna(0)
-        frame["PriceLag_1W"] = frame["PriceLag_1W"].fillna(frame["StockCode"].map(train_stats["TrainAvgPrice"]))
 
     print(f"Strict Weekly Splits: Train={len(train_df)}, Val={len(val_df)}, Test={len(test_df)}")
 
@@ -178,9 +174,8 @@ def main():
         "Lag_1W", "Lag_2W", "Lag_4W", "Lag_8W",
         "RollingMean_4W", "RollingMean_8W", "RollingStd_4W", "RollingSum_4W",
         "PriceLag_1W", "InvoiceCountLag_1W",
-        "TrainActiveWeeks", "TrainTotalSold",
     ]
-    cat_cols = ["ProductCluster"]
+    cat_cols = []
 
     transformer = ColumnTransformer([
         ("num", make_pipeline(SimpleImputer(strategy="median"), StandardScaler()), feature_cols),
@@ -205,15 +200,19 @@ def main():
         "val": evaluate_metrics(y_val, lag1_val_pred),
         "test": evaluate_metrics(y_test, lag1_test_pred),
     }
+    results["RollingMean8W_Baseline"] = {
+        "val": evaluate_metrics(y_val, val_df["RollingMean_8W"].to_numpy(dtype=np.float64)),
+        "test": evaluate_metrics(y_test, test_df["RollingMean_8W"].to_numpy(dtype=np.float64)),
+    }
 
     # 2. TwoStageWeekly (Hurdle Classifier + L1 Regressor)
     print("Training TwoStageWeekly (Hurdle) on weekly dataset...")
     w_clf = make_pipeline(
-        transformer,
+        clone(transformer),
         HistGradientBoostingClassifier(max_iter=180, max_leaf_nodes=31, l2_regularization=2.0, random_state=42),
     )
     w_reg = make_pipeline(
-        transformer,
+        clone(transformer),
         HistGradientBoostingRegressor(loss="absolute_error", max_iter=250, max_leaf_nodes=31, l2_regularization=2.0, random_state=42),
     )
     w_clf.fit(X_train, (y_train > 0).astype(int))
@@ -256,7 +255,7 @@ def main():
 
     for name, est in models.items():
         print(f"Training {name} on weekly dataset...")
-        pipe = make_pipeline(transformer, est)
+        pipe = make_pipeline(clone(transformer), est)
         pipe.fit(X_train, y_train)
         val_pred = np.maximum(0.0, pipe.predict(X_val))
         test_pred = np.maximum(0.0, pipe.predict(X_test))
@@ -265,34 +264,31 @@ def main():
             "test": evaluate_metrics(y_test, test_pred),
         }
 
-    # Compare against Daily TwoStageDemand aggregated over the exact same test weeks
-    daily_pred_file = PRED_DIR / "test_predictions.parquet"
-    daily_agg_metrics = None
-    if daily_pred_file.exists():
-        d_pred = pd.read_parquet(daily_pred_file)
-        d_pred["Date"] = pd.to_datetime(d_pred["Date"])
-        d_pred["WeekStart"] = d_pred["Date"] - pd.to_timedelta(d_pred["Date"].dt.dayofweek, unit="D")
-        d_weekly = (
-            d_pred.groupby(["StockCode", "WeekStart"], as_index=False)
-            .agg(DailySumPred=("PredictedDemand", "sum"))
-        )
-        merged_test = test_df[["StockCode", "WeekStart", "WeeklyDemand"]].merge(
-            d_weekly, on=["StockCode", "WeekStart"], how="left"
-        )
-        daily_agg_metrics = evaluate_metrics(
-            merged_test["WeeklyDemand"].to_numpy(dtype=np.float64),
-            merged_test["DailySumPred"].fillna(0.0).to_numpy(dtype=np.float64),
-        )
-        results["Daily_TwoStage_SummedToWeekly"] = {
-            "val": {},
-            "test": daily_agg_metrics,
-        }
-
-    candidate_models = [m for m in results.keys() if m not in ("Lag1W_Baseline", "Daily_TwoStage_SummedToWeekly")]
+    candidate_models = [name for name in results if not name.endswith("_Baseline")]
     best_model_name = min(candidate_models, key=lambda m: results[m]["val"]["WAPE"])
 
+    daily_model = None
+    if daily_reference is not None:
+        daily_model = daily_report["selected_model"]
+        daily_reference["WeekStart"] = daily_reference["Date"] - pd.to_timedelta(
+            daily_reference["Date"].dt.dayofweek, unit="D"
+        )
+        d_weekly = (
+            daily_reference.groupby(["StockCode", "WeekStart"], as_index=False)
+            .agg(DailySumPred=("PredictedDemand", "sum"), DailySumActual=("DailyDemand", "sum"), Days=("Date", "size"))
+        )
+        merged_test = test_df[["StockCode", "WeekStart", "WeeklyDemand"]].merge(
+            d_weekly, on=["StockCode", "WeekStart"], how="left", validate="one_to_one"
+        )
+        if not (merged_test["Days"].eq(7) & merged_test["DailySumActual"].eq(merged_test["WeeklyDemand"])).all():
+            raise ValueError("Daily predictions do not cover the current weekly test data. Rebuild daily splits and run modeling.py.")
+        results[f"Daily_{daily_model}_SummedToWeekly"] = {
+            "val": {},
+            "test": evaluate_metrics(merged_test["WeeklyDemand"].to_numpy(), merged_test["DailySumPred"].to_numpy()),
+        }
+
     report = {
-        "description": "Weekly demand forecasting comparison on identical 3,271-product cohort and strict non-overlapping 7-day weeks",
+        "description": f"Weekly demand forecasting on {len(keep_products)} training-selected products and complete 7-day weeks",
         "weekly_dataset_summary": {
             "modeled_products": len(keep_products),
             "total_rows": len(weekly_df),
@@ -306,10 +302,12 @@ def main():
             "test_zero_demand_percentage": round(float((test_df["WeeklyDemand"] == 0).mean() * 100), 2),
         },
         "selected_best_model_by_val_wape": best_model_name,
+        "daily_reference_model": daily_model,
+        "daily_sum_comparison_note": "Daily one-step forecasts may use observations from earlier days of the same week; this is a rolling-update reference, not an equal-information start-of-week forecast.",
         "models_performance": results,
         "qa_remediations_applied": [
-            "Filtered to the exact 3,271 products with >=10 active training days for apples-to-apples comparison with daily models.",
-            "Eliminated boundary-week leakage by requiring complete 7-day weeks strictly inside each split window.",
+            f"Selected {len(keep_products)} products with >= {MIN_ACTIVE_DAYS} active training days.",
+            "Excluded partial weeks before constructing lags. Each scored target week lies entirely within its split.",
             "Removed .bfill() on UnitPrice to prevent future price leakage into training weeks.",
             "Removed raw Year feature to avoid out-of-range extrapolation drift on 2011 test data.",
         ],
@@ -326,7 +324,7 @@ def main():
     test_maes = [results[m]["test"]["MAE"] for m in plot_models]
 
     fig, axes = plt.subplots(1, 3, figsize=(16, 4.8))
-    colors = ["#94a3b8", "#10b981", "#38bdf8", "#818cf8", "#34d399", "#f59e0b", "#ec4899", "#6366f1"][:len(plot_models)]
+    colors = ["#94a3b8", "#10b981", "#38bdf8", "#818cf8", "#34d399", "#f59e0b", "#ec4899", "#6366f1", "#64748b"][:len(plot_models)]
 
     axes[0].bar(plot_models, test_wapes, color=colors)
     axes[0].set_title("Weekly Test WAPE (Lower is Better)")

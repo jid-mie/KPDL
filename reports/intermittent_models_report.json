@@ -1,6 +1,15 @@
 {
   "description": "Croston, SBA, and TSB intermittent demand models benchmark (one-step-ahead rolling update)",
   "evaluation_mode": "one_step_ahead_rolling",
+  "daily_reference_model": "TwoStageDemand",
+  "prediction_artifact": {
+    "sha256": "6874f60660dda475b72555cefc45ecfa20b5d02a947d7e6f9da3189782b17dc3",
+    "split_sha256": {
+      "train": "91381b01bfe6926bb45b999b3e32805a07882d94b2f291a2bfd54bbbde14265c",
+      "val": "cfff09a413bb4ac9a466019e57249e16feffcc88bab6ecee7d102663e6fc21f8",
+      "test": "48c931f44d5ba04a94c411ae4e406fdbd2c558bf6e4041d16bebf4de62ef5cc4"
+    }
+  },
   "best_hyperparameters": {
     "croston": {
       "alpha": 0.05
@@ -15,46 +24,46 @@
     }
   },
   "validation_wape": {
-    "croston": 1.93749,
+    "croston": 1.93748,
     "sba": 1.9058,
-    "tsb": 1.37323
+    "tsb": 1.37321
   },
   "test_metrics": {
     "Croston": {
-      "MAE": 5.55665,
-      "RMSE": 26.22919,
+      "MAE": 5.56153,
+      "RMSE": 26.24122,
       "WAPE": 1.54387,
-      "R2": 0.03108
+      "R2": 0.03107
     },
     "SBA": {
-      "MAE": 5.80298,
-      "RMSE": 34.21193,
-      "WAPE": 1.61231,
-      "R2": -0.64844
+      "MAE": 5.8081,
+      "RMSE": 34.22763,
+      "WAPE": 1.61232,
+      "R2": -0.64846
     },
     "TSB": {
-      "MAE": 4.52756,
-      "RMSE": 25.72342,
-      "WAPE": 1.25795,
-      "R2": 0.06809
+      "MAE": 4.53151,
+      "RMSE": 25.73522,
+      "WAPE": 1.25794,
+      "R2": 0.06807
     },
     "TwoStageDemand": {
-      "MAE": 3.88074,
-      "RMSE": 24.79266,
-      "WAPE": 1.07823,
-      "R2": 0.13431
+      "MAE": 3.24388,
+      "RMSE": 25.27408,
+      "WAPE": 0.9005,
+      "R2": 0.10117
     },
     "Lag1_Baseline": {
-      "MAE": 5.23424,
-      "RMSE": 34.591,
+      "MAE": 5.23882,
+      "RMSE": 34.60687,
       "WAPE": 1.45429,
-      "R2": -0.68517
+      "R2": -0.68519
     }
   },
   "discussion": [
     "Croston (1972) updates demand size and inter-demand interval only when positive sales occur, keeping forecasts flat during zero runs.",
     "SBA (Syntetos-Boylan Approximation, 2001) multiplies Croston by (1 - alpha/2) to correct inversion bias, slightly reducing over-forecasting.",
-    "TSB (Teunter-Syntetos-Babai, 2011) updates demand probability at every day (decaying by 1-beta on zero-sale days), outperforming Croston/SBA and Lag-1 Baseline on WAPE and RMSE.",
-    "However, TwoStageDemand (Hurdle ML model with 23 calendar/price/cluster/lag features) still outperforms univariate TSB (WAPE 1.078 vs 1.157), showing the value of cross-sectional and calendar features."
+    "TSB updates the demand probability each day and achieved test WAPE 1.25794.",
+    "The selected daily model, TwoStageDemand, achieved test WAPE 0.90050 on the same product/date keys."
   ]
 }

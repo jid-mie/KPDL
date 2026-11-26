@@ -1,3 +1,5 @@
+> Kết quả thực nghiệm trong tài liệu này được ghi ở các lần chạy trước. Xem [REVIEW_REPORT.md](REVIEW_REPORT.md) và JSON trong `reports/` cho lần chạy lại 26/11/2026.
+
 # KPDL — Tài liệu mô tả dự án
 
 **Tên đề tài:** Khai phá dữ liệu bán lẻ Online Retail II và dự báo nhu cầu sản phẩm theo ngày

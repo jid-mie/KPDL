@@ -1,35 +1,35 @@
 {
   "input_file": "data/processed/product_daily_demand.parquet",
   "low_frequency_filter": {
-    "products_before": 4733,
-    "products_after": 3271,
-    "products_removed": 1462,
-    "rows_before": 3497687,
-    "rows_after": 2417269,
+    "products_before": 4721,
+    "products_after": 3268,
+    "products_removed": 1453,
+    "rows_before": 3488819,
+    "rows_after": 2415052,
     "min_active_days_threshold": 10
   },
   "outlier_detection": {
     "method": "per-product IQR (Q3 + 1.5 × IQR) on positive demand",
-    "outlier_rows": 38533,
-    "outlier_pct": 1.5941
+    "outlier_rows": 38529,
+    "outlier_pct": 1.5954
   },
   "split": {
     "train": {
-      "rows": 1193915,
+      "rows": 1192820,
       "date_range": [
         "2009-12-01",
         "2010-11-30"
       ]
     },
     "val": {
-      "rows": 294390,
+      "rows": 294120,
       "date_range": [
         "2010-12-01",
         "2011-02-28"
       ]
     },
     "test": {
-      "rows": 928964,
+      "rows": 928112,
       "date_range": [
         "2011-03-01",
         "2011-12-09"
@@ -38,9 +38,9 @@
   },
   "demand_distribution_by_split": {
     "train": {
-      "count": 1193915.0,
-      "mean": 4.6414,
-      "std": 58.0091,
+      "count": 1192820.0,
+      "mean": 4.6455,
+      "std": 58.0356,
       "min": 0.0,
       "25%": 0.0,
       "50%": 0.0,
@@ -48,9 +48,9 @@
       "max": 19152.0
     },
     "val": {
-      "count": 294390.0,
-      "mean": 3.0642,
-      "std": 26.855,
+      "count": 294120.0,
+      "mean": 3.0669,
+      "std": 26.8672,
       "min": 0.0,
       "25%": 0.0,
       "50%": 0.0,
@@ -58,9 +58,9 @@
       "max": 3906.0
     },
     "test": {
-      "count": 928964.0,
-      "mean": 3.5992,
-      "std": 26.6466,
+      "count": 928112.0,
+      "mean": 3.6023,
+      "std": 26.6586,
       "min": 0.0,
       "25%": 0.0,
       "50%": 0.0,
@@ -69,7 +69,6 @@
     }
   },
   "feature_columns": [
-    "AvgUnitPrice",
     "Day",
     "DayOfWeek",
     "DaysSinceLastSale",
@@ -82,21 +81,18 @@
     "Month",
     "PriceChange",
     "PriceLag_1",
-    "ProductCluster",
     "RollingMean_14",
     "RollingMean_28",
     "RollingMean_7",
     "RollingStd_28",
     "RollingSum_7",
-    "TotalActiveDays",
-    "TotalQuantitySold",
     "WeekOfYear",
     "Year"
   ],
   "holiday_source": "holidays.UK",
   "notes": [
     "All lag and rolling features use shift(≥1) to prevent data leakage.",
-    "Product-level features are computed from training data only.",
+    "Full-training product aggregates and cluster labels are descriptive and excluded from forecasting predictors.",
     "UnitPrice is forward-filled across zero-sale days before computing price features.",
     "DailyDemand_Log uses log1p(x) = ln(1+x) to handle zero demand.",
     "ProductCluster is fitted from training-only product aggregates.",

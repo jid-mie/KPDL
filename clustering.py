@@ -29,6 +29,7 @@ import pandas as pd
 from sklearn.cluster import KMeans
 from sklearn.metrics import silhouette_score
 from sklearn.preprocessing import StandardScaler
+import matplotlib.pyplot as plt
 
 ROOT = Path(__file__).resolve().parent
 TRAIN_FILE = ROOT / "data" / "model" / "train.parquet"
@@ -166,6 +167,17 @@ def run_clustering() -> pd.DataFrame:
 
     report_path = REPORT_DIR / "clustering_report.json"
     report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    figure_dir = REPORT_DIR / "figures"
+    figure_dir.mkdir(exist_ok=True)
+    ks = [int(k) for k in report["elbow_inertias"]]
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4))
+    axes[0].plot(ks, list(report["elbow_inertias"].values()), marker="o")
+    axes[0].set(xlabel="Number of clusters", ylabel="Inertia", title="Elbow")
+    axes[1].plot(ks, list(report["silhouette_scores"].values()), marker="o")
+    axes[1].set(xlabel="Number of clusters", ylabel="Silhouette score", title="Silhouette")
+    fig.tight_layout()
+    fig.savefig(figure_dir / "cluster_selection.png", dpi=160)
+    plt.close(fig)
 
     print(f"\nClustering completed successfully!")
     print(f"Saved: {out_parquet.relative_to(ROOT)}")

@@ -6,9 +6,25 @@
   ],
   "source_rows": 1067371,
   "clean_transaction_rows": 1007913,
-  "product_transaction_rows": 1003653,
-  "daily_demand_rows_including_zero_sales": 3497687,
-  "service_or_fee_rows_excluded_from_demand_branch": 4260,
+  "product_transaction_rows": 1003246,
+  "daily_demand_rows_including_zero_sales": 3488819,
+  "service_or_fee_rows_excluded_from_demand_branch": 4667,
+  "merchandise_code_exceptions": {
+    "included": {
+      "DCGSSBOY": 21,
+      "DCGSSGIRL": 23
+    },
+    "excluded": {
+      "22016": 1,
+      "23444": 79,
+      "23574": 14,
+      "ADJUST2": 3,
+      "C2": 267,
+      "TEST001": 9,
+      "TEST002": 1
+    },
+    "gift_prefix_rows_excluded": 77
+  },
   "removal_steps": [
     {
       "step": "cancelled_invoice",
@@ -83,7 +99,7 @@
   },
   "notes": [
     "Customer ID is retained as nullable and is not imputed.",
-    "Service and fee codes without digits are excluded only from demand aggregation.",
+    "Demand aggregation uses the merchandise code heuristic with verified exceptions for goods, fees, vouchers, adjustments and test codes.",
     "Zero-sales days are explicitly represented; UnitPrice remains null on those days.",
     "Holiday flag is not inferred because the project description does not specify a country calendar."
   ]

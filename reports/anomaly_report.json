@@ -1,11 +1,13 @@
 {
   "days": 604,
+  "aggregate_scope": "all clean transactions",
+  "product_scope": "merchandise transactions only",
   "quantity_rule_anomalies": 30,
   "revenue_rule_anomalies": 29,
   "isolation_forest_anomalies": 13,
-  "product_demand_anomalies": 41168,
-  "product_demand_positive_rows": 530098,
-  "product_demand_anomaly_pct_of_positive_days": 7.766,
+  "product_demand_anomalies": 41138,
+  "product_demand_positive_rows": 529790,
+  "product_demand_anomaly_pct_of_positive_days": 7.765,
   "top_quantity_days": [
     {
       "Date": "2010-09-27",
@@ -58,5 +60,5 @@
       "TotalRevenue": 73972.45
     }
   ],
-  "threshold": "Aggregate series: trailing 28-day median, shifted by one day; ratio >=3 or <=0.33. Product series: only positive demand can be flagged, trailing 90 calendar observations, upper fence Q3+1.5*IQR, at least 12 prior positive observations. IsolationForest contamination=2% is exploratory."
+  "threshold": "Aggregate series: trailing 28 observed transaction days, shifted by one observation; ratio >=3 or <=0.33. Product series: only positive demand can be flagged, trailing 90 positive-sale observations, upper fence Q3+1.5*IQR, at least 12 prior positive observations. IsolationForest contamination=2% is exploratory."
 }

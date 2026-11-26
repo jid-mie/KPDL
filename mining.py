@@ -5,7 +5,9 @@ from pathlib import Path
 from itertools import combinations
 import pandas as pd
 import numpy as np
+import matplotlib.pyplot as plt
 from sklearn.ensemble import IsolationForest
+from preprocess import is_merchandise_code
 
 ROOT = Path(__file__).resolve().parent
 CLEAN = ROOT / 'data/processed/transactions_clean.parquet'
@@ -71,7 +73,7 @@ def apriori_rules(transactions: pd.DataFrame, min_support: float = 0.01, min_con
                         'support': round(sup, 6), 'confidence': round(confidence, 6),
                         'lift': round(confidence / consequent_support, 4) if consequent_support else None,
                     })
-    return sorted(rules, key=lambda r: (r['lift'] or 0, r['confidence'], r['support']), reverse=True)
+    return sorted(rules, key=lambda r: (-(r['lift'] or 0), -r['confidence'], -r['support'], r['antecedent'], r['consequent']))
 
 
 def detect_anomalies(clean: pd.DataFrame):
@@ -90,7 +92,7 @@ def detect_anomalies(clean: pd.DataFrame):
     daily['IsolationForestAnomaly'] = labels == -1
     # Also score per-product daily demand, matching the project's demand-level
     # anomaly objective. Keep these rows as flags; do not silently drop them.
-    product = tx[tx['StockCode'].astype(str).str.contains(r'\d', regex=True, na=False)]
+    product = tx[is_merchandise_code(tx['StockCode'])]
     product_daily = product.groupby(['StockCode','Date'], as_index=False).agg(DailyDemand=('Quantity','sum'))
     # Do not flag ordinary no-sale days. Evaluate unusual *positive* demand
     # relative to the product's previous positive-demand distribution.
@@ -102,7 +104,7 @@ def detect_anomalies(clean: pd.DataFrame):
         flags=(positive>q3+1.5*iqr).reindex(s.index,fill_value=False)
         return flags.astype(bool)
     product_daily['DemandAnomaly'] = product_daily.groupby('StockCode')['DailyDemand'].transform(_robust_positive_flags).fillna(False)
-    product_daily['AnomalyMethod']='positive demand; trailing 90 calendar observations; upper Tukey fence Q3+1.5*IQR; minimum 12 prior positive observations'
+    product_daily['AnomalyMethod']='positive demand; trailing 90 positive-sale observations; upper Tukey fence Q3+1.5*IQR; minimum 12 prior positive observations'
     product_daily.to_parquet(OUT/'product_demand_anomalies.parquet',index=False)
     daily.attrs['product_demand_anomalies'] = int(product_daily.DemandAnomaly.sum())
     daily.attrs['product_demand_anomaly_frame'] = product_daily
@@ -112,13 +114,12 @@ def detect_anomalies(clean: pd.DataFrame):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     tx = pd.read_parquet(CLEAN)
-    # Frequent itemsets can be expensive; focus association analysis on the dominant UK market.
+    # Mine all retained countries.
     tx = tx[~tx['InvoiceNo'].astype(str).str.startswith('C')]
-    baskets_tx = tx[tx['StockCode'].astype(str).str.contains(r'\d', regex=True, na=False)]
+    baskets_tx = tx[is_merchandise_code(tx['StockCode'])]
     rules = apriori_rules(baskets_tx, min_support=0.005, min_confidence=0.15, max_len=2)
-    rules_df = pd.DataFrame(rules)
-    if not rules_df.empty:
-        rules_df.to_csv(OUT/'association_rules.csv',index=False,encoding='utf-8-sig')
+    rules_df = pd.DataFrame(rules, columns=['antecedent', 'consequent', 'support', 'confidence', 'lift'])
+    rules_df.to_csv(OUT/'association_rules.csv',index=False,encoding='utf-8-sig')
     # Compact explanatory examples: strongest lift, strongest confidence, and
     # a support-oriented slice. Exclude tiny-support rules from interpretation.
     interpretable=[r for r in rules if r['support'] >= 0.01 and r['lift'] is not None]
@@ -135,11 +136,18 @@ def main():
     }
     (OUT/'association_rules.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
     if interpretable:
+        names = baskets_tx.dropna(subset=['Description']).groupby('StockCode')['Description'].agg(lambda values: values.mode().iloc[0] if not values.mode().empty else '')
         lines=['# Luật kết hợp Apriori — diễn giải','',f"Tập gồm {report['invoice_count']:,} hóa đơn; ngưỡng support ≥ {report['min_support']:.1%}, confidence ≥ {report['min_confidence']:.0%}. Có {len(rules):,} luật ở ngưỡng khai phá và {len(interpretable):,} luật có support ít nhất 1% được ưu tiên diễn giải.",'', '## Các luật nổi bật theo lift','', '| Nếu hóa đơn có | Thì thường có | Support | Confidence | Lift |','|---|---|---:|---:|---:|']
         for r in top_lift:
-            lines.append(f"| {', '.join(r['antecedent'])} | {', '.join(r['consequent'])} | {r['support']:.2%} | {r['confidence']:.2%} | {r['lift']:.2f} |")
+            left = ', '.join(f"{code} ({names.get(code, '')})" for code in r['antecedent'])
+            right = ', '.join(f"{code} ({names.get(code, '')})" for code in r['consequent'])
+            lines.append(f"| {left} | {right} | {r['support']:.2%} | {r['confidence']:.2%} | {r['lift']:.2f} |")
         lines += ['', '## Cách đọc', '', 'Support là tỷ lệ hóa đơn chứa cả hai phía của luật. Confidence là xác suất thấy sản phẩm bên phải trong các hóa đơn có sản phẩm bên trái. Lift so sánh confidence với tỷ lệ nền của sản phẩm bên phải; lift lớn hơn 1 cho thấy hai sản phẩm đồng xuất hiện thường hơn mức ngẫu nhiên độc lập. Đây là quan hệ đồng mua, không chứng minh một sản phẩm gây ra việc mua sản phẩm kia.', '', '## Lưu ý phương pháp', '', 'Các luật được xếp hạng cần được kiểm tra cùng support, vì lift có thể rất cao khi sự kiện hiếm. Kết quả phục vụ khám phá giỏ hàng; trước khi dùng cho gợi ý bán hàng cần đánh giá ổn định theo thời gian và kiểm tra mô tả sản phẩm.']
         (OUT/'association_interpretation.md').write_text('\n'.join(lines)+'\n',encoding='utf-8')
+    else:
+        (OUT/'association_interpretation.md').write_text(
+            '# Luật kết hợp Apriori\n\nKhông có luật nào đạt support 1% để diễn giải.\n', encoding='utf-8'
+        )
     anomalies = detect_anomalies(tx)
     anomalies.to_csv(OUT/'daily_anomalies.csv', index=False, encoding='utf-8-sig')
     product_flags=anomalies.attrs['product_demand_anomaly_frame']
@@ -149,6 +157,8 @@ def main():
     anomalies.attrs = {}
     report = {
         'days':len(anomalies),
+        'aggregate_scope':'all clean transactions',
+        'product_scope':'merchandise transactions only',
         'quantity_rule_anomalies':int(anomalies['QuantityAnomaly'].sum()),
         'revenue_rule_anomalies':int(anomalies['RevenueAnomaly'].sum()),
         'isolation_forest_anomalies':int(anomalies['IsolationForestAnomaly'].sum()),
@@ -156,9 +166,36 @@ def main():
         'product_demand_positive_rows':product_positive_count,
         'product_demand_anomaly_pct_of_positive_days':round(float(product_anomaly_count/max(1,product_positive_count)*100),3),
         'top_quantity_days':anomalies.nlargest(10,'TotalQuantity')[['Date','TotalQuantity','TotalRevenue']].assign(Date=lambda d:d.Date.dt.strftime('%Y-%m-%d')).to_dict('records'),
-        'threshold':'Aggregate series: trailing 28-day median, shifted by one day; ratio >=3 or <=0.33. Product series: only positive demand can be flagged, trailing 90 calendar observations, upper fence Q3+1.5*IQR, at least 12 prior positive observations. IsolationForest contamination=2% is exploratory.'
+        'threshold':'Aggregate series: trailing 28 observed transaction days, shifted by one observation; ratio >=3 or <=0.33. Product series: only positive demand can be flagged, trailing 90 positive-sale observations, upper fence Q3+1.5*IQR, at least 12 prior positive observations. IsolationForest contamination=2% is exploratory.'
     }
     (OUT/'anomaly_report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
+    figure_dir = OUT / 'figures'
+    figure_dir.mkdir(exist_ok=True)
+    fig, ax = plt.subplots(figsize=(7, 4))
+    if rules_df.empty:
+        ax.text(0.5, 0.5, 'No rules reached the thresholds', ha='center', transform=ax.transAxes)
+    else:
+        ax.scatter(rules_df['support'], rules_df['lift'], s=6, alpha=0.3)
+    ax.set(xlabel='Support', ylabel='Lift', title='Association rules')
+    fig.tight_layout()
+    fig.savefig(figure_dir / 'association_rules_support_lift.png', dpi=160)
+    plt.close(fig)
+    fig, ax = plt.subplots(figsize=(12, 4))
+    ax.plot(anomalies['Date'], anomalies['TotalQuantity'], linewidth=0.8)
+    flagged = anomalies[anomalies['QuantityAnomaly']]
+    ax.scatter(flagged['Date'], flagged['TotalQuantity'], color='crimson', s=15)
+    ax.set(xlabel='Date', ylabel='Quantity', title='Daily quantity anomaly flags')
+    fig.tight_layout()
+    fig.savefig(figure_dir / 'daily_quantity_anomalies.png', dpi=160)
+    plt.close(fig)
+    fig, ax = plt.subplots(figsize=(12, 4))
+    ax.plot(anomalies['Date'], anomalies['TotalRevenue'], linewidth=0.8)
+    flagged = anomalies[anomalies['RevenueAnomaly']]
+    ax.scatter(flagged['Date'], flagged['TotalRevenue'], color='crimson', s=15)
+    ax.set(xlabel='Date', ylabel='Revenue', title='Daily revenue anomaly flags')
+    fig.tight_layout()
+    fig.savefig(figure_dir / 'daily_revenue_anomalies.png', dpi=160)
+    plt.close(fig)
     print(json.dumps({'rules':len(rules),'anomaly_days':report['isolation_forest_anomalies']},indent=2))
 
 if __name__ == '__main__': main()

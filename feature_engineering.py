@@ -305,7 +305,9 @@ def main() -> None:
 
     # ---- Save outputs ----
     print("     Saving datasets …")
-    df.to_parquet(OUTPUT_DIR / "features_full.parquet", index=False)
+    pd.concat([train, val, test], ignore_index=True).sort_values(
+        ["StockCode", "Date"], kind="stable"
+    ).to_parquet(OUTPUT_DIR / "features_full.parquet", index=False)
     train.to_parquet(OUTPUT_DIR / "train.parquet", index=False)
     val.to_parquet(OUTPUT_DIR / "val.parquet", index=False)
     test.to_parquet(OUTPUT_DIR / "test.parquet", index=False)
@@ -337,12 +339,13 @@ def main() -> None:
         "feature_columns": sorted(c for c in train.columns if c not in (
             "StockCode", "Date", "DailyDemand", "DailyDemand_Log", "DailyDemand_Sqrt",
             "DailyDemand_Category", "DailyDemand_IsHigh", "IsOutlierDemand",
-            "UnitPrice", "InvoiceCount",
+            "UnitPrice", "InvoiceCount", "TotalActiveDays", "TotalQuantitySold",
+            "AvgUnitPrice", "ProductCluster",
         )),
         "holiday_source": "holidays.UK" if _HAS_HOLIDAYS else "unavailable",
         "notes": [
             "All lag and rolling features use shift(≥1) to prevent data leakage.",
-            "Product-level features are computed from training data only.",
+            "Full-training product aggregates and cluster labels are descriptive and excluded from forecasting predictors.",
             "UnitPrice is forward-filled across zero-sale days before computing price features.",
             "DailyDemand_Log uses log1p(x) = ln(1+x) to handle zero demand.",
             "ProductCluster is fitted from training-only product aggregates.",

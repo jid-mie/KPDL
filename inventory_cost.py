@@ -22,11 +22,15 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from sklearn.base import clone
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostingRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+from modeling import DROP
+from prediction_artifacts import read_aligned_predictions
 
 ROOT = Path(__file__).resolve().parent
 DATA_MODEL = ROOT / "data" / "model"
@@ -89,22 +93,26 @@ def main():
     val_df = pd.read_parquet(DATA_MODEL / "val.parquet")
     test_df = pd.read_parquet(DATA_MODEL / "test.parquet")
 
-    test_pred_file = PRED_DIR / "test_predictions.parquet"
-    if not test_pred_file.exists():
-        raise FileNotFoundError(f"{test_pred_file} not found. Run modeling.py first.")
-
-    pred_df = pd.read_parquet(test_pred_file)
+    pred_df, daily_report = read_aligned_predictions(
+        PRED_DIR / "test_predictions.parquet", REPORT_DIR / "modeling_report.json", DATA_MODEL,
+        test_df, "PredictedDemand", "modeling.py",
+    )
+    daily_model = daily_report["selected_model"]
     y_val = val_df["DailyDemand"].to_numpy(dtype=np.float64)
     y_test = test_df["DailyDemand"].to_numpy(dtype=np.float64)
-    two_stage_pred = np.maximum(0.0, pred_df["PredictedDemand"].to_numpy(dtype=np.float64))
+    daily_pred = pred_df["PredictedDemand"].to_numpy(dtype=np.float64)
     lag1_pred = np.maximum(0.0, test_df["Lag_1"].fillna(0.0).to_numpy(dtype=np.float64))
 
     intermittent_file = PRED_DIR / "intermittent_test_predictions.parquet"
     tsb_pred = None
     if intermittent_file.exists():
-        inter_df = pd.read_parquet(intermittent_file)
-        if len(inter_df) == len(test_df):
-            tsb_pred = np.maximum(0.0, inter_df["TSB_Pred"].to_numpy(dtype=np.float64))
+        inter_df, _ = read_aligned_predictions(
+            intermittent_file, REPORT_DIR / "intermittent_models_report.json", DATA_MODEL,
+            test_df, "TSB_Pred", "intermittent_models.py",
+        )
+        tsb_pred = inter_df["TSB_Pred"].to_numpy(dtype=np.float64)
+    else:
+        print("TSB predictions unavailable. Run intermittent_models.py to include TSB.")
 
     scenarios = {
         "Balanced (Cu=1.0, Co=1.0)": {
@@ -133,12 +141,7 @@ def main():
     if len(train_clean) > 250_000:
         train_clean = train_clean.sample(n=250_000, random_state=42).sort_index()
 
-    drop_cols = {
-        "DailyDemand", "Date", "StockCode", "UnitPrice", "InvoiceCount",
-        "DailyDemand_Log", "DailyDemand_Sqrt", "DailyDemand_Category",
-        "DailyDemand_Class", "DailyDemand_IsHigh", "IsOutlierDemand", "ProductClusterName",
-    }
-    features = [c for c in train_clean.columns if c not in drop_cols and c in val_df.columns and c in test_df.columns]
+    features = [c for c in train_clean.columns if c not in DROP and c in val_df.columns and c in test_df.columns]
     cat = [c for c in ["ProductCluster"] if c in features]
     numeric = [c for c in features if c not in cat]
 
@@ -154,14 +157,14 @@ def main():
 
     print("1. Training Unconditional Quantile Regressors (tau=0.75, tau=0.90)...")
     q75_pipe = make_pipeline(
-        transformer,
+        clone(transformer),
         HistGradientBoostingRegressor(loss="quantile", quantile=0.75, max_iter=150, max_leaf_nodes=31, l2_regularization=2.0, random_state=42),
     )
     q75_pipe.fit(X_train, y_train)
     q75_test_pred = np.maximum(0.0, q75_pipe.predict(X_test))
 
     q90_pipe = make_pipeline(
-        transformer,
+        clone(transformer),
         HistGradientBoostingRegressor(loss="quantile", quantile=0.90, max_iter=150, max_leaf_nodes=31, l2_regularization=2.0, random_state=42),
     )
     q90_pipe.fit(X_train, y_train)
@@ -169,7 +172,7 @@ def main():
 
     print("2. Training Hurdle Newsvendor components (Sale Classifier + Positive Conditional Quantiles)...")
     clf_pipe = make_pipeline(
-        transformer,
+        clone(transformer),
         HistGradientBoostingClassifier(max_iter=180, max_leaf_nodes=31, l2_regularization=2.0, random_state=42),
     )
     clf_pipe.fit(X_train, (y_train > 0).astype(int))
@@ -183,7 +186,7 @@ def main():
     cond_quantiles = {}
     for q in (0.50, 0.75, 0.90):
         reg = make_pipeline(
-            transformer,
+            clone(transformer),
             HistGradientBoostingRegressor(loss="quantile", quantile=q, max_iter=200, max_leaf_nodes=31, l2_regularization=2.0, random_state=42),
         )
         reg.fit(X_pos_train, y_pos_train)
@@ -216,7 +219,7 @@ def main():
 
         models_for_scenario = {
             "Lag1_Baseline": lag1_pred,
-            "TwoStageDemand": two_stage_pred,
+            daily_model: daily_pred,
             "Quantile_0.75": q75_test_pred,
             "Quantile_0.90": q90_test_pred,
             "Hurdle_Newsvendor_Opt": best_test_pred,
@@ -229,21 +232,23 @@ def main():
             for m_name, m_pred in models_for_scenario.items()
         }
 
-    # Build evidence-based insights directly from computed results
-    retail_res = cost_results["Retail Standard (Cu=3.0, Co=1.0)"]
-    prem_res = cost_results["Premium / High Loyalty (Cu=9.0, Co=1.0)"]
-    hold_res = cost_results["High Holding Cost (Cu=1.0, Co=2.0)"]
-
+    cheapest_models = {
+        scenario: min(results, key=lambda name: results[name]["total_cost"])
+        for scenario, results in cost_results.items()
+    }
     report = {
-        "description": "Inventory cost and asymmetric Newsvendor loss evaluation",
+        "description": "Inventory cost simulation under assumed asymmetric costs",
+        "daily_reference_model": daily_model,
+        "tsb_included": tsb_pred is not None,
+        "test_rows": len(test_df),
         "scenarios_definition": scenarios,
         "hurdle_newsvendor_validation_policies": hurdle_tuning_details,
         "evaluation_results": cost_results,
+        "lowest_test_cost_model_by_scenario": cheapest_models,
         "key_insights": [
-            f"Zero-Inflation Quantile Collapse: Because 78.9% of training rows and 81.85% of test rows have DailyDemand=0, the unconditional 75th percentile is 0 on almost all days. Thus unconditional Quantile_0.75 predicts near-zero everywhere (overage cost=${retail_res['Quantile_0.75']['total_overage_cost']:,.2f}, volume fill rate={retail_res['Quantile_0.75']['volume_fill_rate_pct']}%), yielding high stockout cost (${retail_res['Quantile_0.75']['total_cost']:,.2f}) under Retail Standard (Cu=3, Co=1).",
-            f"Two-Stage Hurdle Newsvendor Optimization: Conditioning the quantile regressor on positive demand (Y > 0) and tuning the probability cutoff on validation achieves the lowest test cost across every scenario: ${retail_res['Hurdle_Newsvendor_Opt']['total_cost']:,.2f} in Retail Standard (Cu=3, Co=1) and ${prem_res['Hurdle_Newsvendor_Opt']['total_cost']:,.2f} in Premium Loyalty (Cu=9, Co=1).",
-            f"Under Premium Loyalty (Cu=9, Co=1), both Hurdle_Newsvendor_Opt (${prem_res['Hurdle_Newsvendor_Opt']['total_cost']:,.2f}) and Quantile_0.90 (${prem_res['Quantile_0.90']['total_cost']:,.2f}) substantially beat Lag1_Baseline (${prem_res['Lag1_Baseline']['total_cost']:,.2f}) and symmetric TwoStageDemand (${prem_res['TwoStageDemand']['total_cost']:,.2f}).",
-            f"Service Level vs Volume Fill Rate: Because 81.85% of test days have zero demand, predicting 0 everywhere trivially gives an 81.85% 'no-stockout day rate' while delivering 0% volume fill rate. Therefore both positive_day_service_level_pct and volume_fill_rate_pct are reported to prevent misleading service-level claims.",
+            f"{scenario}: {name} had the lowest simulated test cost, "
+            f"{cost_results[scenario][name]['total_cost']:,.2f} cost units."
+            for scenario, name in cheapest_models.items()
         ],
     }
 
@@ -253,7 +258,7 @@ def main():
     print(f"Inventory cost report saved to {report_path}")
 
     scenario_keys = list(scenarios.keys())
-    m_keys = ["Lag1_Baseline", "TSB", "TwoStageDemand", "Quantile_0.75", "Quantile_0.90", "Hurdle_Newsvendor_Opt"]
+    m_keys = ["Lag1_Baseline", "TSB", daily_model, "Quantile_0.75", "Quantile_0.90", "Hurdle_Newsvendor_Opt"]
     m_keys = [m for m in m_keys if m in cost_results[scenario_keys[0]]]
     colors = ["#94a3b8", "#818cf8", "#38bdf8", "#f59e0b", "#10b981", "#ec4899"][:len(m_keys)]
 
@@ -264,7 +269,7 @@ def main():
         costs = [cost_results[s_name][m]["total_cost"] / 1_000_000.0 for m in m_keys]
         bars = ax.bar(m_keys, costs, color=colors)
         ax.set_title(s_name, fontsize=11, fontweight="bold")
-        ax.set_ylabel("Total Cost ($ Millions)")
+        ax.set_ylabel("Total cost (millions of cost units)")
         ax.tick_params(axis="x", rotation=22)
         min_idx = int(np.argmin(costs))
         bars[min_idx].set_edgecolor("black")
@@ -285,10 +290,10 @@ def main():
     x = np.arange(len(m_keys))
     width = 0.36
 
-    ax1.bar(x - width / 2, total_costs, width, label="Total Cost ($M)", color="#38bdf8")
+    ax1.bar(x - width / 2, total_costs, width, label="Total cost (millions of cost units)", color="#38bdf8")
     ax2.bar(x + width / 2, vol_fill, width, label="Volume Fill Rate (%)", color="#10b981")
 
-    ax1.set_ylabel("Total Inventory Cost ($ Millions)", color="#0284c7")
+    ax1.set_ylabel("Total cost (millions of cost units)", color="#0284c7")
     ax2.set_ylabel("Volume Fill Rate (%)", color="#059669")
     ax2.set_ylim(0, 100)
     ax1.set_xticks(x)

@@ -1,21 +1,21 @@
 # Luật kết hợp Apriori — diễn giải
 
-Tập gồm 39,536 hóa đơn; ngưỡng support ≥ 0.5%, confidence ≥ 15%. Có 5,187 luật ở ngưỡng khai phá và 932 luật có support ít nhất 1% được ưu tiên diễn giải.
+Tập gồm 39,516 hóa đơn; ngưỡng support ≥ 0.5%, confidence ≥ 15%. Có 5,187 luật ở ngưỡng khai phá và 932 luật có support ít nhất 1% được ưu tiên diễn giải.
 
 ## Các luật nổi bật theo lift
 
 | Nếu hóa đơn có | Thì thường có | Support | Confidence | Lift |
 |---|---|---:|---:|---:|
-| 22746 | 22745 | 1.17% | 81.74% | 45.97 |
-| 22745 | 22746 | 1.17% | 65.58% | 45.97 |
-| 22746 | 22748 | 1.20% | 84.04% | 44.78 |
-| 22748 | 22746 | 1.20% | 63.88% | 44.78 |
-| 22745 | 22748 | 1.41% | 79.23% | 42.22 |
-| 22748 | 22745 | 1.41% | 75.07% | 42.22 |
-| 22579 | 22578 | 1.11% | 79.02% | 40.68 |
-| 22578 | 22579 | 1.11% | 56.90% | 40.68 |
-| 84596F | 84596B | 1.16% | 74.43% | 40.15 |
-| 84596B | 84596F | 1.16% | 62.35% | 40.15 |
+| 22746 (POPPY'S PLAYHOUSE LIVINGROOM) | 22745 (POPPY'S PLAYHOUSE BEDROOM) | 1.17% | 81.74% | 45.95 |
+| 22745 (POPPY'S PLAYHOUSE BEDROOM) | 22746 (POPPY'S PLAYHOUSE LIVINGROOM) | 1.17% | 65.58% | 45.95 |
+| 22746 (POPPY'S PLAYHOUSE LIVINGROOM) | 22748 (POPPY'S PLAYHOUSE KITCHEN) | 1.20% | 84.04% | 44.76 |
+| 22748 (POPPY'S PLAYHOUSE KITCHEN) | 22746 (POPPY'S PLAYHOUSE LIVINGROOM) | 1.20% | 63.88% | 44.76 |
+| 22745 (POPPY'S PLAYHOUSE BEDROOM) | 22748 (POPPY'S PLAYHOUSE KITCHEN) | 1.41% | 79.23% | 42.20 |
+| 22748 (POPPY'S PLAYHOUSE KITCHEN) | 22745 (POPPY'S PLAYHOUSE BEDROOM) | 1.41% | 75.07% | 42.20 |
+| 22579 (WOODEN TREE CHRISTMAS SCANDINAVIAN) | 22578 (WOODEN STAR CHRISTMAS SCANDINAVIAN) | 1.11% | 79.02% | 40.66 |
+| 22578 (WOODEN STAR CHRISTMAS SCANDINAVIAN) | 22579 (WOODEN TREE CHRISTMAS SCANDINAVIAN) | 1.11% | 56.90% | 40.66 |
+| 84596F (SMALL MARSHMALLOWS PINK BOWL) | 84596B (SMALL DOLLY MIX DESIGN ORANGE BOWL) | 1.16% | 74.43% | 40.13 |
+| 84596B (SMALL DOLLY MIX DESIGN ORANGE BOWL) | 84596F (SMALL MARSHMALLOWS PINK BOWL) | 1.16% | 62.35% | 40.13 |
 
 ## Cách đọc
 

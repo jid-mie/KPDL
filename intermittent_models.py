@@ -1,8 +1,7 @@
 """Croston, SBA (Syntetos-Boylan Approximation), and TSB (Teunter-Syntetos-Babai)
 intermittent demand forecasting models.
 
-Evaluated on chronological train/val/test splits of Online Retail II (filtered to the
-exact 3,271 modeling products).
+Evaluated on the modeling cohort from the chronological splits of Online Retail II.
 Outputs:
   - data/model/predictions/intermittent_test_predictions.parquet
   - reports/intermittent_models_report.json
@@ -17,9 +16,9 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from prediction_artifacts import KEYS, prediction_artifact, read_aligned_predictions
 
 ROOT = Path(__file__).resolve().parent
-DATA_PROCESSED = ROOT / "data" / "processed"
 DATA_MODEL = ROOT / "data" / "model"
 PRED_DIR = DATA_MODEL / "predictions"
 REPORT_DIR = ROOT / "reports"
@@ -110,19 +109,34 @@ def main():
     FIGURE_DIR.mkdir(exist_ok=True, parents=True)
     PRED_DIR.mkdir(exist_ok=True, parents=True)
 
-    print("Loading product daily demand data...")
-    daily_file = DATA_PROCESSED / "product_daily_demand.parquet"
-    test_file = DATA_MODEL / "test.parquet"
+    print("Loading chronological daily demand splits...")
+    train_df, val_df, test_df = (
+        pd.read_parquet(DATA_MODEL / f"{split}.parquet", columns=KEYS + ["DailyDemand"])
+        for split in ("train", "val", "test")
+    )
 
-    daily_df = pd.read_parquet(daily_file, columns=["StockCode", "Date", "DailyDemand"])
-    test_df = pd.read_parquet(test_file, columns=["StockCode", "Date", "DailyDemand"])
+    daily_prediction_path = PRED_DIR / "test_predictions.parquet"
+    daily_model = None
+    reference_metrics = {}
+    if daily_prediction_path.exists():
+        _, daily_report = read_aligned_predictions(
+            daily_prediction_path, REPORT_DIR / "modeling_report.json", DATA_MODEL,
+            test_df, "PredictedDemand", "modeling.py",
+        )
+        daily_model = daily_report["selected_model"]
+        reference_metrics[daily_model] = daily_report["test_metrics"]
+        reference_metrics["Lag1_Baseline"] = daily_report["lag1_baseline_test_metrics"]
 
     test_products = set(test_df["StockCode"].unique())
+    if any(set(split["StockCode"]) != test_products for split in (train_df, val_df)):
+        raise ValueError("Product cohorts differ across the daily splits. Run feature_engineering.py again.")
     daily_df = (
-        daily_df[daily_df["StockCode"].isin(test_products)]
-        .sort_values(["StockCode", "Date"], kind="stable")
+        pd.concat([train_df, val_df, test_df], ignore_index=True)
+        .sort_values(KEYS, kind="stable")
         .reset_index(drop=True)
     )
+    if daily_df.duplicated(KEYS).any():
+        raise ValueError("Features contain duplicate product/date keys. Run feature_engineering.py again.")
 
     print(f"Total time-series rows for {len(test_products)} modeled products: {len(daily_df)}")
     print("Tuning hyperparameters on validation split...")
@@ -190,19 +204,18 @@ def main():
     test_aligned["Croston_Pred"] = y_croston_test
     test_aligned["SBA_Pred"] = y_sba_test
     test_aligned["TSB_Pred"] = y_tsb_test
-    test_aligned.to_parquet(PRED_DIR / "intermittent_test_predictions.parquet", index=False)
-
-    modeling_rep_file = REPORT_DIR / "modeling_report.json"
-    reference_metrics = {}
-    if modeling_rep_file.exists():
-        with open(modeling_rep_file) as f:
-            rep = json.load(f)
-            reference_metrics["TwoStageDemand"] = rep.get("test_metrics", {})
-            reference_metrics["Lag1_Baseline"] = rep.get("lag1_baseline_test_metrics", {})
+    if not test_aligned[KEYS + ["DailyDemand"]].reset_index(drop=True).equals(
+        test_df.sort_values(KEYS).reset_index(drop=True)
+    ):
+        raise ValueError("Daily demand does not match the test split. Rerun preprocess.py and feature_engineering.py.")
+    prediction_path = PRED_DIR / "intermittent_test_predictions.parquet"
+    test_aligned.to_parquet(prediction_path, index=False)
 
     report = {
         "description": "Croston, SBA, and TSB intermittent demand models benchmark (one-step-ahead rolling update)",
         "evaluation_mode": "one_step_ahead_rolling",
+        "daily_reference_model": daily_model,
+        "prediction_artifact": prediction_artifact(prediction_path, DATA_MODEL),
         "best_hyperparameters": {
             "croston": {"alpha": best_croston_alpha},
             "sba": {"alpha": best_sba_alpha, "bias_correction": round(1.0 - best_sba_alpha / 2.0, 4)},
@@ -217,23 +230,26 @@ def main():
             "Croston": croston_test_metrics,
             "SBA": sba_test_metrics,
             "TSB": tsb_test_metrics,
-            "TwoStageDemand": reference_metrics.get("TwoStageDemand", {}),
-            "Lag1_Baseline": reference_metrics.get("Lag1_Baseline", {}),
+            **reference_metrics,
         },
         "discussion": [
             "Croston (1972) updates demand size and inter-demand interval only when positive sales occur, keeping forecasts flat during zero runs.",
             "SBA (Syntetos-Boylan Approximation, 2001) multiplies Croston by (1 - alpha/2) to correct inversion bias, slightly reducing over-forecasting.",
-            "TSB (Teunter-Syntetos-Babai, 2011) updates demand probability at every day (decaying by 1-beta on zero-sale days), outperforming Croston/SBA and Lag-1 Baseline on WAPE and RMSE.",
-            "However, TwoStageDemand (Hurdle ML model with 23 calendar/price/cluster/lag features) still outperforms univariate TSB (WAPE 1.078 vs 1.157), showing the value of cross-sectional and calendar features.",
+            f"TSB updates the demand probability each day and achieved test WAPE {tsb_test_metrics['WAPE']:.5f}.",
         ],
     }
+    if daily_model is not None:
+        report["discussion"].append(
+            f"The selected daily model, {daily_model}, achieved test WAPE "
+            f"{reference_metrics[daily_model]['WAPE']:.5f} on the same product/date keys."
+        )
 
     report_path = REPORT_DIR / "intermittent_models_report.json"
     with open(report_path, "w") as f:
         json.dump(report, f, indent=2)
     print(f"Report saved to {report_path}")
 
-    models = ["Lag1_Baseline", "Croston", "SBA", "TSB", "TwoStageDemand"]
+    models = list(report["test_metrics"])
     wapes = [report["test_metrics"][m].get("WAPE", 0) for m in models]
     maes = [report["test_metrics"][m].get("MAE", 0) for m in models]
     rmses = [report["test_metrics"][m].get("RMSE", 0) for m in models]

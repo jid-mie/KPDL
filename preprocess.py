@@ -20,6 +20,23 @@ EXPECTED_COLUMNS = [
 ]
 
 
+# Exceptions verified against descriptions in the source workbook.
+MERCHANDISE_EXCEPTIONS = {"DCGSSBOY", "DCGSSGIRL"}  # Party bags
+NON_MERCHANDISE_EXCEPTIONS = {
+    "C2", "23444", "23574",  # Transport and packing
+    "22016",  # Gift voucher
+    "ADJUST2", "TEST001", "TEST002",
+}
+
+
+def is_merchandise_code(codes: pd.Series) -> pd.Series:
+    """Apply the workbook's code heuristic and verified exceptions."""
+    normalized = codes.astype("string").str.strip().str.upper()
+    has_digits = normalized.str.contains(r"\d", regex=True, na=False)
+    excluded = normalized.isin(NON_MERCHANDISE_EXCEPTIONS) | normalized.str.startswith("GIFT_", na=False)
+    return (has_digits | normalized.isin(MERCHANDISE_EXCEPTIONS)) & ~excluded
+
+
 class RemovalRecord(TypedDict):
     step: str
     removed_rows: int
@@ -129,7 +146,7 @@ def main() -> None:
 
     # Demand modeling excludes non-product service/fee codes. Keep this as a
     # separate branch so the transaction-clean dataset remains useful for EDA.
-    product_code = clean["StockCode"].str.contains(r"\d", regex=True, na=False)
+    product_code = is_merchandise_code(clean["StockCode"])
     product_transactions = clean.loc[product_code].copy()
     excluded_service_count = int((~product_code).sum())
 
@@ -173,6 +190,11 @@ def main() -> None:
         "product_transaction_rows": len(product_transactions),
         "daily_demand_rows_including_zero_sales": len(daily),
         "service_or_fee_rows_excluded_from_demand_branch": excluded_service_count,
+        "merchandise_code_exceptions": {
+            "included": clean.loc[clean["StockCode"].isin(MERCHANDISE_EXCEPTIONS), "StockCode"].value_counts().sort_index().to_dict(),
+            "excluded": clean.loc[clean["StockCode"].isin(NON_MERCHANDISE_EXCEPTIONS), "StockCode"].value_counts().sort_index().to_dict(),
+            "gift_prefix_rows_excluded": int(clean["StockCode"].str.startswith("GIFT_", na=False).sum()),
+        },
         "removal_steps": removals,
         "total_removed_by_quality_steps": removal_total,
         "missing_values_before_cleaning": missing_before,
@@ -183,7 +205,7 @@ def main() -> None:
         },
         "notes": [
             "Customer ID is retained as nullable and is not imputed.",
-            "Service and fee codes without digits are excluded only from demand aggregation.",
+            "Demand aggregation uses the merchandise code heuristic with verified exceptions for goods, fees, vouchers, adjustments and test codes.",
             "Zero-sales days are explicitly represented; UnitPrice remains null on those days.",
             "Holiday flag is not inferred because the project description does not specify a country calendar.",
         ],
