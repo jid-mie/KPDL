@@ -117,44 +117,59 @@ Gom từng mã từ thứ Hai đến Chủ nhật. Loại tuần thiếu ngày t
 
 ## 9. Phân công bảo vệ cho ba thành viên
 
-Mốc tập là **12 phút trình bày**, mỗi người khoảng 4 phút. Phương án gồm 9 slide chính. Slide đối chứng Croston/SBA/TSB và bảng chi phí tồn kho để sẵn sau phần kết luận, dùng khi hội đồng hỏi. Thay Người 1, Người 2 và Người 3 bằng tên thành viên khi chốt slide.
+Mốc tập là **12 phút trình bày**, mỗi người khoảng 4 phút. Phương án gồm 9 slide chính. Slide dự phòng để sau phần kết luận, dùng khi hội đồng hỏi. Thay Người 1, Người 2 và Người 3 bằng tên thành viên khi chốt slide.
 
-### Người 1 · Mở đầu, dữ liệu và đặc trưng
+### Khối lượng chuẩn bị của Người 1 và Người 2
 
-**Chuẩn bị.** Phụ trách số liệu từ `preprocess.py`, `eda.py` và `feature_engineering.py`. Làm một sơ đồ luồng, một bảng số dòng trước và sau lọc, và một hình minh họa `Lag_7` trên trục ngày.
+| Đầu việc | Người 1 | Người 2 |
+|---|---|---|
+| Làm và trình bày 3 slide chính | Đối soát dữ liệu, bất thường, đặc trưng theo thời gian | EDA, K-Means, Apriori |
+| Chuẩn bị 1 phép tính từ dữ liệu thật | Tính tỷ lệ so với trung vị và truy về giao dịch ngày 09/12/2011 | Tính support, confidence và lift từ số đếm của một luật |
+| Làm 1 slide dự phòng | So sánh hai cách gắn cờ ở cấp ngày và cấp sản phẩm, kèm ngưỡng và ví dụ đọc cờ | So sánh hai kịch bản tồn kho Retail và Premium, kèm chi phí mô phỏng và tỷ lệ đáp ứng |
+| Tập 5 câu vấn đáp | Quy tắc dữ liệu, bất thường và chống rò rỉ | Phạm vi EDA, chọn cụm, luật đồng mua và diễn giải mô phỏng |
+| Kiểm tra chéo 1 ví dụ | Đối chiếu số giỏ và cách tính luật của Người 2 | Đối chiếu tổng lượng, trung vị và giao dịch gốc của Người 1 |
+
+Mỗi người tự làm slide của mình, chuẩn bị hình hoặc bảng từ báo cáo và tập nói đúng 4 phút. Phép tính minh họa nằm trong 3 slide chính của mỗi người.
+
+### Người 1 · Kiểm định dữ liệu, bất thường và chống rò rỉ
+
+**Chuẩn bị.** Phụ trách `preprocess.py`, `feature_engineering.py` và nhánh phát hiện bất thường trong `mining.py`. Chuẩn bị bảng đối soát số dòng và khóa `(StockCode, Date)`, đồ thị bất thường kèm một giao dịch gốc và trục thời gian minh họa cách tính đặc trưng. Sẵn sàng giải thích phép kiểm tra thay đổi dữ liệu tại ngày đích.
 
 | Slide | Thời lượng | Nội dung trình bày |
 |---|---:|---|
-| 1 · Bài toán | 0:45 | Nêu mục tiêu dự báo lượng bán ngày tiếp theo theo mã hàng. Giới thiệu ba bước từ giao dịch đến khai phá và dự báo. |
-| 2 · Dữ liệu và EDA | 1:30 | Đi từ 1.067.371 dòng gốc đến 1.007.913 dòng sạch và 1.003.246 dòng hàng hóa. Dùng ví dụ loại mã vận chuyển hoặc khôi phục mã túi tiệc để giải thích ngoại lệ. Nêu ý nghĩa ngày ghi nhận bán bằng 0. |
-| 3 · Chia tập và chống rò rỉ | 1:45 | Giải thích tiêu chí ít nhất 10 ngày bán trong train, tập 3.268 mã, thứ tự train → validation → test và 19 đặc trưng ngày. Minh họa lượng bán ngày $t-7$ dùng cho dự báo ngày $t$. |
+| 1 · Bài toán và đối soát dữ liệu | 0:55 | Nêu biến đích là lượng bán ngày tiếp theo theo mã hàng. Tóm tắt từ 1.067.371 dòng gốc đến 1.007.913 giao dịch sạch, 1.003.246 dòng hàng hóa và 3.488.819 dòng sản phẩm–ngày. Dùng một ví dụ mã vận chuyển hoặc túi tiệc để giải thích vì sao cần ngoại lệ. |
+| 2 · Phát hiện và truy vết bất thường | 1:30 | Trình bày 30 cờ lượng bán và 29 cờ doanh thu. Tính lại tỷ lệ ngày 09/12/2011 ngay trên slide. Tổng lượng bán 93.950 so với trung vị 29.826, khoảng 3,15 lần, vượt ngưỡng 3. Truy về một dòng của mã 23843 có 80.995 đơn vị. |
+| 3 · Chia tập và chứng minh đặc trưng dùng quá khứ | 1:35 | Giải thích tiêu chí ít nhất 10 ngày bán trong train, tập 3.268 mã và thứ tự train → validation → test. Minh họa `Lag_7`, trung bình trượt và giá trễ tại ngày $t$. Nêu cách kiểm tra bằng việc thay đổi lượng bán, giá hoặc số hóa đơn tại ngày $t$ rồi đối chiếu các đặc trưng lịch sử của chính ngày đó. |
 
-**Vấn đáp chính.** Người 1 trả lời về nguồn dữ liệu, định nghĩa `DailyDemand`, quy tắc lọc, chia tập và dữ liệu có sẵn tại thời điểm dự báo.
+**Vấn đáp chính.** Người 1 trả lời về quy tắc dữ liệu, cách tính và truy vết cờ bất thường, chia tập và dữ liệu có sẵn tại thời điểm dự báo.
 
 - **Ngày bằng 0 nói lên điều gì?** Ngày đó không ghi nhận lượng bán. Workbook thiếu trạng thái tồn kho, nên còn thiếu căn cứ để phân biệt không có nhu cầu với hết hàng.
+- **Vì sao dùng trung vị và khi nào gắn cờ?** Trung vị ít bị kéo bởi vài ngày bán cực lớn. Cấp tổng hợp dùng tối đa 28 ngày có giao dịch trước đó, tối thiểu 7 ngày. Gắn cờ khi tỷ lệ so với trung vị từ 3 trở lên hoặc từ 0,33 trở xuống. Với cấp sản phẩm, chỉ xét hàng hóa có bán và áp dụng ngưỡng trên Tukey từ tối đa 90 ngày có bán trước đó, tối thiểu 12 ngày.
+- **Có loại giao dịch bị gắn cờ không?** Nhóm giữ cờ để truy vết và đối chiếu. Ví dụ, ngày 09/12/2011 có một dòng chiếm khoảng 86,21% lượng bán ngày. Con số đó giúp tìm giao dịch cần kiểm tra.
 - **Tại sao chọn sản phẩm theo train?** Để tập mã được xác định bằng lịch sử trước validation và test. Ngưỡng 10 ngày giúp giữ chuỗi có đủ quan sát để học, đồng thời giới hạn kết luận với các mã có lịch sử bán.
-- **Vì sao nhãn cụm không vào mô hình?** Nhãn cụm và tổng lượng bán được tính trên cả kỳ train. Nếu gán chúng cho một ngày ở đầu kỳ, các giá trị đó sẽ chứa thông tin phát sinh sau ngày dự báo. Nhóm giữ chúng cho phân tích và ghi rõ điều chỉnh này so với đề cương.
+- **Làm sao biết đặc trưng không nhìn trước?** Khi dự báo ngày $t$, `Lag_7` lấy từ $t-7$ và trung bình trượt bảy ngày lấy từ $t-7$ đến $t-1$. Nếu thay lượng bán ngày $t$, các giá trị lịch sử dùng dự báo ngày đó phải giữ nguyên. Nhãn cụm và thống kê được tính trên cả kỳ train chỉ dùng để mô tả, vì khi gán vào các ngày đầu kỳ chúng có thể mang thông tin phát sinh sau ngày dự báo.
 
-**Câu chuyển.** “Từ dữ liệu đã làm sạch, nhóm tóm tắt ba kết quả khai phá về nhóm sản phẩm, giỏ hàng và các ngày bất thường.”
+**Câu chuyển.** “Sau khi giải thích cách dựng và kiểm tra dữ liệu, nhóm sẽ nhìn vào doanh thu, các nhóm sản phẩm và những mặt hàng thường xuất hiện cùng nhau.”
 
-### Người 2 · Khai phá và diễn giải nghiệp vụ
+### Người 2 · EDA, phân cụm sản phẩm và luật đồng mua
 
-**Chuẩn bị.** Phụ trách `clustering.py`, `mining.py`, phần hình khai phá và slide phụ lục chi phí. Chọn một đồ thị Elbow/Silhouette, một luật có tên mặt hàng và một điểm bất thường đối chiếu được với báo cáo.
+**Chuẩn bị.** Phụ trách `eda.py`, `clustering.py`, nhánh Apriori trong `mining.py` và slide phụ lục chi phí. Chuẩn bị một biểu đồ EDA, đồ thị Elbow/Silhouette kèm hồ sơ ba cụm, và bảng số đếm của một luật đồng mua. Chốt bảng chi phí với Người 3 để sẵn sàng giải thích nếu được hỏi.
 
 | Slide | Thời lượng | Nội dung trình bày |
 |---|---:|---|
-| 4 · K-Means | 1:20 | Nêu bốn đầu vào đã chuẩn hóa. Giải thích vì sao chọn ba nhóm có 2.545, 676 và 47 mã dù silhouette của $k=2$ cao hơn. |
-| 5 · Apriori | 1:20 | Nêu 5.187 luật từ 39.516 hóa đơn. Diễn giải một luật `22746 → 22745` với support 1,17%, confidence 81,74% và lift 45,95. |
-| 6 · Bất thường | 1:20 | Trình bày 30 cờ lượng bán và 29 cờ doanh thu. Chỉ ngày 09/12/2011 trên hình và giải thích cách so với trung vị 28 ngày có giao dịch trước đó. |
+| 4 · EDA và phạm vi dữ liệu | 0:55 | Dùng biểu đồ doanh thu tháng và nêu đỉnh tháng 11/2011. Khoảng 10% mã đứng đầu chiếm 63,17% doanh thu trong bảng EDA theo mã. Bảng này tính từ toàn bộ giao dịch sạch và có thể bao gồm mã phí. |
+| 5 · K-Means và hồ sơ cụm | 1:30 | Nêu bốn đặc trưng đã chuẩn hóa. Giải thích lựa chọn ba cụm có 2.545, 676 và 47 mã dù silhouette của $k=2$ cao hơn. Dùng lượng bán trung bình và độ biến động để phân biệt nhóm Bán chạy và Chủ lực. |
+| 6 · Apriori và diễn giải một luật | 1:35 | Nêu 5.187 luật từ 39.516 hóa đơn. Với luật `22746 → 22745`, dùng số đếm 564 giỏ có vế trái, 703 giỏ có vế phải và 461 giỏ có cả hai để diễn giải support 1,17%, confidence 81,74% và lift 45,95. |
 
-**Vấn đáp chính.** Người 2 trả lời về chọn cụm, cách đọc luật đồng mua, phạm vi cờ bất thường và ý nghĩa kinh doanh của mô phỏng chi phí.
+**Vấn đáp chính.** Người 2 trả lời về phạm vi EDA, cách chọn và đọc cụm, cách diễn giải luật đồng mua và ý nghĩa kinh doanh của mô phỏng chi phí.
 
+- **Vì sao số liệu EDA và Apriori có phạm vi khác nhau?** EDA mô tả doanh thu từ toàn bộ giao dịch sạch. Apriori chỉ lấy hóa đơn có hàng hóa sau khi lọc để phân tích những mã mua cùng nhau.
 - **Vì sao chọn $k=3$ khi silhouette thấp hơn $k=2$?** Điểm lần lượt là 0,5468 và 0,6224. Nhóm chọn 3 để trình bày ba nhóm theo mức bán và vẫn báo cả hai điểm để hội đồng thấy đánh đổi.
 - **Lift 45,95 có nghĩa gì?** Trong dữ liệu, tỷ lệ có `22745` khi giỏ có `22746` gấp 45,95 lần tỷ lệ nền của `22745`. Đây là liên hệ đồng mua. Cần đọc cùng support để biết mức phổ biến của cặp.
-- **Có xóa giao dịch bị gắn cờ không?** Cờ dùng để truy vết và xem xét giao dịch. Cấp tổng hợp dùng mọi giao dịch sạch. Cấp sản phẩm chỉ dùng nhánh hàng hóa.
+- **Đảo chiều luật thì sao?** Support và lift giữ nguyên. Confidence đổi từ $461/564=81,74\%$ thành $461/703=65,58\%$ vì số giỏ có vế trái thay đổi.
 - **Có thể kết luận tiết kiệm chi phí thực tế không?** Bảng dùng chi phí thiếu và thừa giả định. Hurdle thấp nhất ở ba kịch bản, Quantile 0,90 thấp nhất ở Premium. Muốn kiểm chứng hiệu quả thực tế cần thêm dữ liệu tồn kho và chi phí vận hành.
 
-**Câu chuyển.** “Khai phá cho thấy lượng bán khác nhau giữa các nhóm và có những ngày tăng đột biến. Phần tiếp theo kiểm tra mô hình dự báo xử lý dữ liệu đó tốt hơn các mốc đơn giản đến đâu.”
+**Câu chuyển.** “Phân cụm cho thấy các nhóm có mức bán và độ biến động khác nhau. Phần tiếp theo sẽ kiểm tra mô hình dự báo ngày và tuần so với các mốc đối chứng.”
 
 ### Người 3 · Dự báo, kiểm định và kết luận
 
@@ -175,4 +190,40 @@ Mốc tập là **12 phút trình bày**, mỗi người khoảng 4 phút. Phư�
 
 ### Phối hợp khi hội đồng hỏi
 
-Người phụ trách trả lời trước trong khoảng 20–40 giây, nêu kết luận và một số liệu hoặc ví dụ. Với câu hỏi về **rò rỉ và điểm số**, Người 1 giải thích dữ liệu khả dụng, rồi Người 3 bổ sung cách chọn mô hình. Với câu hỏi về **nhập kho**, Người 2 giải thích kết quả và giới hạn, rồi Người 3 bổ sung công thức hoặc cách kiểm định khi được hỏi. Cả ba cần nhớ số mã dự báo, hai mô hình được chọn, hai mốc WAPE chính và giới hạn về dữ liệu tồn kho.
+Người phụ trách trả lời trước trong khoảng 20–40 giây, nêu kết luận và một số liệu hoặc ví dụ. Với câu hỏi về **cờ bất thường hoặc rò rỉ**, Người 1 trả lời trước. Nếu câu hỏi liên quan đến ảnh hưởng lên điểm dự báo, Người 3 bổ sung. Với câu hỏi về **nhập kho**, Người 2 giải thích kết quả và giới hạn, rồi Người 3 bổ sung công thức hoặc cách kiểm định khi được hỏi. Cả ba cần nhớ số mã dự báo, hai mô hình được chọn, hai mốc WAPE chính và giới hạn về dữ liệu tồn kho.
+
+## 10. Bảng chú thích viết tắt, thuật ngữ và ký hiệu
+
+| Nhóm | Ký hiệu hoặc thuật ngữ | Tên tiếng Anh | Ý nghĩa trong đồ án |
+|---|---|---|---|
+| Dữ liệu | **SKU**, `StockCode` | Stock Keeping Unit, Stock Code | Mã nhận diện sản phẩm. Mỗi điểm trong K-Means đại diện cho một mã. |
+| Dữ liệu | **SKU–day**, `DailyDemand` | SKU–day, Daily Demand | Một cặp sản phẩm–ngày và tổng lượng bán ghi nhận của mã trong ngày đó. Giá trị 0 nghĩa là ngày đó không ghi nhận lượng bán. |
+| Dữ liệu | **EDA** | Exploratory Data Analysis | Phân tích khám phá dữ liệu, chẳng hạn xem phân bố, biến động theo thời gian và mức tập trung doanh thu. |
+| Dữ liệu | **Train**, **Val**, **Test** | Training, Validation, Test Set | Train để học, validation để chọn mô hình và ngưỡng, test để chấm phương án đã chọn. Các tập được chia theo thứ tự thời gian. |
+| Dữ liệu | $t$, **Lag-7**, **Rolling Mean** | Forecast Time, Lag, Rolling Mean | $t$ là ngày đích. `Lag_7` lấy giá trị ngày $t-7$. Trung bình trượt 7 ngày dùng các giá trị từ $t-7$ đến $t-1$. |
+| Dữ liệu | **Data Leakage** | Data Leakage | Dùng thông tin chưa có tại thời điểm dự báo để tạo đặc trưng hoặc chọn mô hình. |
+| K-Means | **K-Means**, $k$, **Centroid** | K-Means Clustering, Cluster Centroid | $k$ là số cụm. Tâm cụm là trung bình từng đặc trưng của các điểm trong cụm. Thuật toán lặp giữa gán điểm vào tâm gần nhất và cập nhật tâm. |
+| K-Means | $x,\mu,\sigma,z$ | Value, Mean, Standard Deviation, Z-score | $z=(x-\mu)/\sigma$ chuẩn hóa một đặc trưng. $x$ là giá trị gốc, $\mu$ là trung bình và $\sigma$ là độ lệch chuẩn của đặc trưng. |
+| K-Means | **Inertia**, **WCSS** | Within-Cluster Sum of Squares | Tổng bình phương khoảng cách từ mỗi điểm đến tâm cụm của nó. |
+| K-Means | **Elbow** | Elbow Method | So đồ thị inertia theo $k$ để tìm điểm mà việc tăng số cụm bắt đầu đem lại ít cải thiện. |
+| K-Means | **Silhouette** | Silhouette Score | Đo mức một điểm gần cụm của mình so với cụm khác gần nhất. Điểm cao hơn thường cho thấy mức tách cụm rõ hơn. |
+| Apriori | **Basket**, **Itemset** | Transaction Basket, Itemset | Basket là giỏ hàng của một hóa đơn. Itemset là nhóm mặt hàng đang được xét, chẳng hạn cặp $\{A,B\}$. |
+| Apriori | **Apriori** | Apriori Algorithm | Tìm tập mặt hàng đủ phổ biến rồi sinh luật. Nếu $A$ không đạt ngưỡng support thì mọi tập mặt hàng chứa $A$ cũng không đạt. |
+| Apriori | $A\to B$ | Association Rule | $A$ là vế điều kiện (*antecedent*) và $B$ là vế kết quả (*consequent*). Mũi tên cho biết chiều đọc luật. |
+| Apriori | $N,n_A,n_B,n_{AB}$ | Basket Counts | $N$ là số giỏ. $n_A$ và $n_B$ lần lượt là số giỏ có $A$ và có $B$. $n_{AB}$ là số giỏ có cả hai. |
+| Apriori | **Support** | Support | $n_{AB}/N$. Tỷ lệ hóa đơn có cả hai mặt hàng trên toàn bộ giỏ. |
+| Apriori | **Confidence** | Confidence | $n_{AB}/n_A$ cho luật $A\to B$. Trong số giỏ đã có $A$, đây là tỷ lệ giỏ có thêm $B$. |
+| Apriori | **Lift** | Lift | $(n_{AB}/n_A)/(n_B/N)$. So sánh confidence với tỷ lệ nền của $B$. Lift trên 1 cho thấy cặp xuất hiện cùng nhau nhiều hơn mức kỳ vọng nếu độc lập. |
+| Bất thường | **Anomaly Flag**, $r_t$ | Anomaly Flag, Ratio to Baseline | Cờ đánh dấu quan sát cần xem xét. Trong nhánh tổng hợp, $r_t$ là tỷ lệ lượng bán hoặc doanh thu của ngày đích so với trung vị của tối đa 28 ngày có giao dịch trước đó. |
+| Bất thường | $Q_1,Q_3$, **IQR** | First Quartile, Third Quartile, Interquartile Range | $Q_1$ và $Q_3$ là phân vị 25% và 75%. $IQR=Q_3-Q_1$ đo độ rộng của nửa giữa phân bố. |
+| Bất thường | $Q_3+1,5\,IQR$ | Tukey Upper Fence | Ngưỡng gắn cờ khi lượng bán theo mã/ngày vượt mức này. Ngưỡng dùng tối đa 90 ngày có bán trước đó của riêng mã đó. |
+| Bất thường | **Isolation Forest** | Isolation Forest | Phương pháp dùng các phép phân tách ngẫu nhiên để cô lập điểm khác thường. Dự án dùng bổ sung cho phân tích hồi cứu. |
+| Dự báo | **Baseline**, **Hurdle** | Baseline, Hurdle Model | Baseline là mốc đối chứng. Mô hình Hurdle ước lượng xác suất có bán và lượng bán khi có bán, sau đó kết hợp hai phần theo ngưỡng. |
+| Dự báo | **MAE**, **RMSE** | Mean Absolute Error, Root Mean Squared Error | MAE là trung bình sai số tuyệt đối. RMSE là căn bậc hai của trung bình sai số bình phương, nhạy hơn với sai số lớn. |
+| Dự báo | **WAPE**, $R^2$ | Weighted Absolute Percentage Error, Coefficient of Determination | WAPE là tổng sai số tuyệt đối chia tổng lượng bán thực tế. $R^2$ so sánh sai số bình phương với mốc dự báo trung bình trên tập được chấm và có thể âm. |
+| Dự báo | **SBA**, **TSB** | Syntetos–Boylan Approximation, Teunter–Syntetos–Babai | Hai mô hình cho nhu cầu gián đoạn. SBA hiệu chỉnh chệch cho dự báo Croston. TSB cập nhật xác suất có bán kể cả ở ngày bằng 0. |
+| Tồn kho | **Newsvendor**, $y,q,C_u,C_o$ | Newsvendor Model, Observed Sales, Prepared Quantity, Underage Cost, Overage Cost | $y$ là lượng bán quan sát và $q$ là lượng chuẩn bị. $C_u$ và $C_o$ là chi phí giả định cho một đơn vị thiếu và thừa. |
+| Tồn kho | **Quantile 0.90** | 90th Percentile | Phương án dự báo phân vị 90% của lượng bán. Trong báo cáo, phương án này có chi phí mô phỏng thấp nhất ở kịch bản Premium. |
+| Tồn kho | **Volume Fill Rate**, **Service Level** | Volume Fill Rate, Service Level | Fill Rate đo tỷ lệ **số đơn vị** được đáp ứng. Service Level đo tỷ lệ **dòng sản phẩm–ngày** được đáp ứng đủ trong mô phỏng. |
+
+**Khi vấn đáp**, phân biệt ba cặp hay nhầm. Support chia cho toàn bộ hóa đơn, còn confidence chia cho hóa đơn có vế trái. Cửa sổ 28 ngày ở cấp tổng hợp đếm ngày có giao dịch, còn cửa sổ 90 ngày ở cấp mã đếm ngày mã đó có bán. Fill Rate tính theo sản lượng, còn Service Level tính theo số dòng sản phẩm–ngày.
