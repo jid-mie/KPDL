@@ -135,19 +135,6 @@ def main():
         'notes':['Full rules are also exported to association_rules.csv.', 'For narrative interpretation, rules below 1% support are excluded from the ranked examples.', 'Association does not establish causation.']
     }
     (OUT/'association_rules.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
-    if interpretable:
-        names = baskets_tx.dropna(subset=['Description']).groupby('StockCode')['Description'].agg(lambda values: values.mode().iloc[0] if not values.mode().empty else '')
-        lines=['# Luật kết hợp Apriori — diễn giải','',f"Tập gồm {report['invoice_count']:,} hóa đơn; ngưỡng support ≥ {report['min_support']:.1%}, confidence ≥ {report['min_confidence']:.0%}. Có {len(rules):,} luật ở ngưỡng khai phá và {len(interpretable):,} luật có support ít nhất 1% được ưu tiên diễn giải.",'', '## Các luật nổi bật theo lift','', '| Nếu hóa đơn có | Thì thường có | Support | Confidence | Lift |','|---|---|---:|---:|---:|']
-        for r in top_lift:
-            left = ', '.join(f"{code} ({names.get(code, '')})" for code in r['antecedent'])
-            right = ', '.join(f"{code} ({names.get(code, '')})" for code in r['consequent'])
-            lines.append(f"| {left} | {right} | {r['support']:.2%} | {r['confidence']:.2%} | {r['lift']:.2f} |")
-        lines += ['', '## Cách đọc', '', 'Support là tỷ lệ hóa đơn chứa cả hai phía của luật. Confidence là xác suất thấy sản phẩm bên phải trong các hóa đơn có sản phẩm bên trái. Lift so sánh confidence với tỷ lệ nền của sản phẩm bên phải; lift lớn hơn 1 cho thấy hai sản phẩm đồng xuất hiện thường hơn mức ngẫu nhiên độc lập. Đây là quan hệ đồng mua, không chứng minh một sản phẩm gây ra việc mua sản phẩm kia.', '', '## Lưu ý phương pháp', '', 'Các luật được xếp hạng cần được kiểm tra cùng support, vì lift có thể rất cao khi sự kiện hiếm. Kết quả phục vụ khám phá giỏ hàng; trước khi dùng cho gợi ý bán hàng cần đánh giá ổn định theo thời gian và kiểm tra mô tả sản phẩm.']
-        (OUT/'association_interpretation.md').write_text('\n'.join(lines)+'\n',encoding='utf-8')
-    else:
-        (OUT/'association_interpretation.md').write_text(
-            '# Luật kết hợp Apriori\n\nKhông có luật nào đạt support 1% để diễn giải.\n', encoding='utf-8'
-        )
     anomalies = detect_anomalies(tx)
     anomalies.to_csv(OUT/'daily_anomalies.csv', index=False, encoding='utf-8-sig')
     product_flags=anomalies.attrs['product_demand_anomaly_frame']

@@ -1,6 +1,6 @@
 """Feature engineering and dataset preparation for demand forecasting.
 
-Implements KPDL.md §1.3 (biến đổi dữ liệu) and §4 (phân chia tập dữ liệu).
+See HUONG_DAN_VAN_DAP.md for feature definitions and chronological splits.
 
 Reads
 -----

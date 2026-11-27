@@ -1,7 +1,6 @@
 """Product clustering module using K-Means.
 
-Implements KPDL.md §3 (Khai phá dữ liệu - Phân nhóm sản phẩm bằng K-Means)
-and supports §1.3 (Đặc trưng nhóm sản phẩm từ K-Means).
+See HUONG_DAN_VAN_DAP.md for the product clustering methodology and results.
 
 Features aggregated per product strictly on training set (Date <= TRAIN_END):
   1. AvgDailyDemand: Trung bình số lượng bán trong ngày

@@ -1,6 +1,6 @@
 # Cẩm nang ôn tập và vấn đáp đồ án KPDL
 
-Đề tài khai phá dữ liệu giao dịch bán lẻ Online Retail II và dự báo lượng bán theo sản phẩm/ngày. Số liệu dùng trong tài liệu thuộc lượt chạy ngày 26/11/2026. Xem [báo cáo đối chiếu đề cương](REVIEW_REPORT.md) và [hướng dẫn chạy](README.md).
+Đề tài khai phá dữ liệu giao dịch bán lẻ Online Retail II và dự báo lượng bán theo sản phẩm/ngày. Dự báo tuần, nhu cầu gián đoạn và mô phỏng chi phí tồn kho là các phần mở rộng. Số liệu dùng trong tài liệu thuộc lượt chạy ngày 26/11/2026.
 
 ## 1. Trình bày luồng dự án
 
@@ -18,6 +18,25 @@ online_retail_II.xlsx
 ```
 
 Khi chạy toàn bộ, tạo các tập ngày và dự báo ngày trước khi đánh giá đối chứng tuần hoặc mô hình gián đoạn. Chạy mô phỏng tồn kho sau khi tạo dự báo ngày và TSB.
+
+### Cài đặt và chạy lại
+
+Chạy từ thư mục gốc của dự án với `uv` và Python 3.14. File nguồn là `online_retail_II.xlsx`. Môi trường được khóa trong `uv.lock`.
+
+```bash
+uv sync --locked
+uv run --locked python preprocess.py
+uv run --locked python eda.py
+uv run --locked python feature_engineering.py
+uv run --locked python clustering.py
+uv run --locked python mining.py
+uv run --locked python modeling.py
+uv run --locked python weekly_forecasting.py
+uv run --locked python intermittent_models.py
+uv run --locked python inventory_cost.py
+```
+
+Xem dữ liệu đã xử lý trong `data/processed/`, các tập chia và dự báo trong `data/model/`, bảng và biểu đồ trong `reports/`. Sau khi dựng lại tập chia, chạy lại các bước dự báo theo thứ tự trên để các tệp dự báo khớp với dữ liệu.
 
 ## 2. Tiền xử lý và EDA
 
@@ -57,7 +76,9 @@ Chỉ dùng train để lọc mã có ít nhất 10 ngày bán. Giữ 3.268 mã 
 
 **K-Means chọn bao nhiêu cụm?** Chuẩn hóa trung bình lượng bán, số ngày có bán, giá trung bình và độ lệch chuẩn lượng bán trên train. Vẽ Elbow và tính silhouette cho $k$ từ 2 đến 8. Chọn $k=3$ để mô tả ba nhóm nhu cầu, với số mã lần lượt 2.545, 676, 47. Silhouette của $k=3$ là 0,5468. Giá trị cao hơn ở $k=2$ là 0,6224. [Biểu đồ chọn cụm](reports/figures/cluster_selection.png)
 
-**Apriori dùng giỏ hàng nào?** Mỗi hóa đơn sau khi lọc hàng hóa là một giỏ, không lặp mã trong cùng giỏ. Có 39.516 hóa đơn và 5.187 luật với support tối thiểu 0,5% và confidence tối thiểu 15%. Support đo tỷ lệ hóa đơn có cả hai vế. Confidence là xác suất có vế phải trong các hóa đơn có vế trái. Lift là confidence chia cho support của vế phải. Lift lớn hơn 1 mô tả mức đồng xuất hiện cao hơn tỷ lệ nền. [Các luật có tên mặt hàng](reports/association_interpretation.md)
+**Apriori dùng giỏ hàng nào?** Mỗi hóa đơn sau khi lọc hàng hóa là một giỏ, không lặp mã trong cùng giỏ. Có 39.516 hóa đơn và 5.187 luật với support tối thiểu 0,5% và confidence tối thiểu 15%. Support đo tỷ lệ hóa đơn có cả hai vế. Confidence là xác suất có vế phải trong các hóa đơn có vế trái. Lift là confidence chia cho support của vế phải. Lift lớn hơn 1 mô tả mức đồng xuất hiện cao hơn tỷ lệ nền. [Bảng luật đầy đủ](reports/association_rules.csv) · [Thống kê và xếp hạng luật](reports/association_rules.json)
+
+Ví dụ, luật `22746 → 22745` đi từ bộ phòng khách Poppy’s Playhouse đến bộ phòng ngủ cùng dòng, với support 1,17%, confidence 81,74% và lift 45,95. Đọc lift cùng support để xét cả độ mạnh của liên hệ và mức phổ biến của cặp. Quan hệ đồng mua trong dữ liệu này chỉ cho thấy hai sản phẩm thường xuất hiện cùng nhau.
 
 **Bất thường có phải giao dịch sai?** Cờ dùng để chọn điểm cần xem xét. Ở cấp tổng hợp, dùng mọi giao dịch sạch và so lượng bán hoặc doanh thu với trung vị của tối đa 28 ngày có giao dịch trước đó, tối thiểu 7 ngày. Có 30 cờ lượng bán và 29 cờ doanh thu. Ở cấp sản phẩm, dùng nhánh hàng hóa và ngưỡng Tukey trên tối đa 90 ngày có bán trước đó, tối thiểu 12 ngày. Có 41.138 cờ trên 529.790 dòng có bán. [Báo cáo bất thường](reports/anomaly_report.json)
 
@@ -227,3 +248,9 @@ Người phụ trách trả lời trước trong khoảng 20–40 giây, nêu k�
 | Tồn kho | **Volume Fill Rate**, **Service Level** | Volume Fill Rate, Service Level | Fill Rate đo tỷ lệ **số đơn vị** được đáp ứng. Service Level đo tỷ lệ **dòng sản phẩm–ngày** được đáp ứng đủ trong mô phỏng. |
 
 **Khi vấn đáp**, phân biệt ba cặp hay nhầm. Support chia cho toàn bộ hóa đơn, còn confidence chia cho hóa đơn có vế trái. Cửa sổ 28 ngày ở cấp tổng hợp đếm ngày có giao dịch, còn cửa sổ 90 ngày ở cấp mã đếm ngày mã đó có bán. Fill Rate tính theo sản lượng, còn Service Level tính theo số dòng sản phẩm–ngày.
+
+## 11. Đối chiếu phạm vi và kiểm định
+
+- Phạm vi chính gồm làm sạch giao dịch, tạo bảng sản phẩm–ngày, EDA, K-Means, Apriori, phát hiện bất thường và so sánh dự báo ngày với các baseline. Nhãn K-Means và thống kê toàn kỳ train dùng để mô tả. Đây là điều chỉnh so với đề cương để tránh dùng thông tin tương lai khi dự báo các ngày đầu kỳ.
+- Lượt kiểm tra trên bản sao sạch đã cài phụ thuộc và chạy đủ chín bước từ Excel. Báo cáo dự báo tái lập WAPE test 0,9005 ở cấp ngày và 0,6387 ở cấp tuần. Nhóm review đã đối chiếu khóa dự báo, tính lại điểm từ dự báo ngày và TSB, và kiểm tra kết quả mô phỏng theo từng kịch bản.
+- Giới hạn của kết quả gồm một lần chia theo thời gian và thiếu dữ liệu trạng thái tồn kho cũng như chi phí thực. Mô hình ngày đưa ra dự báo dương trên 24,65% số dòng test thực sự có bán. [Kết quả dự báo ngày](reports/modeling_report.json) · [Kết quả dự báo tuần](reports/weekly_modeling_report.json)
