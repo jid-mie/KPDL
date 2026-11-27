@@ -103,9 +103,9 @@ def fit_product_kmeans(
 
     result_df = prod_features.copy()
     result_df["ProductCluster"] = final_labels
-    result_df["ClusterName"] = result_df["ProductCluster"].map(
-        lambda c: CLUSTER_NAMES_K3.get(c, f"Cluster {c}")
-    )
+    result_df["ClusterName"] = [
+        CLUSTER_NAMES_K3.get(int(label), f"Cluster {label}") for label in final_labels
+    ]
 
     # Build cluster profile summary
     cluster_profiles = {}
@@ -176,7 +176,7 @@ def run_clustering() -> pd.DataFrame:
     axes[1].plot(ks, list(report["silhouette_scores"].values()), marker="o")
     axes[1].set(xlabel="Number of clusters", ylabel="Silhouette score", title="Silhouette")
     fig.tight_layout()
-    fig.savefig(figure_dir / "cluster_selection.png", dpi=160)
+    fig.savefig(str(figure_dir / "cluster_selection.png"), dpi=160)
     plt.close(fig)
 
     print(f"\nClustering completed successfully!")

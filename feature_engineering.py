@@ -25,10 +25,8 @@ import pandas as pd
 
 try:
     import holidays as _holidays_lib
-
-    _HAS_HOLIDAYS = True
 except ImportError:
-    _HAS_HOLIDAYS = False
+    _holidays_lib = None
 
 
 ROOT = Path(__file__).resolve().parent
@@ -62,7 +60,7 @@ def _describe(series: pd.Series) -> dict:
 
 def add_holiday_flag(df: pd.DataFrame) -> pd.DataFrame:
     """Mark UK bank holidays."""
-    if not _HAS_HOLIDAYS:
+    if _holidays_lib is None:
         print("⚠ 'holidays' package not installed — IsHoliday set to 0.")
         df["IsHoliday"] = np.int8(0)
         return df
@@ -342,7 +340,7 @@ def main() -> None:
             "UnitPrice", "InvoiceCount", "TotalActiveDays", "TotalQuantitySold",
             "AvgUnitPrice", "ProductCluster",
         )),
-        "holiday_source": "holidays.UK" if _HAS_HOLIDAYS else "unavailable",
+        "holiday_source": "holidays.UK" if _holidays_lib is not None else "unavailable",
         "notes": [
             "All lag and rolling features use shift(≥1) to prevent data leakage.",
             "Full-training product aggregates and cluster labels are descriptive and excluded from forecasting predictors.",
