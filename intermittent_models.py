@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from forecast_console import show_scores, step
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -104,12 +105,62 @@ def evaluate_predictions(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, fl
     }
 
 
+def select_croston_alpha(grouped_series, val_slices, actual, alpha_grid, *, sba):
+    """Thử từng alpha cho Croston hoặc SBA và giữ WAPE validation thấp nhất."""
+    best_alpha = alpha_grid[0]
+    best_wape = float("inf")
+    for alpha in alpha_grid:
+        predictions = []
+        for demand, validation_days in zip(grouped_series, val_slices):
+            forecast = croston_forecast(demand, alpha=alpha, sba=sba)
+            predictions.append(forecast[validation_days])
+        score = evaluate_predictions(actual, np.concatenate(predictions))["WAPE"]
+        if score < best_wape:
+            best_alpha = alpha
+            best_wape = score
+    return best_alpha, best_wape
+
+
+def plot_test_scores(report):
+    """So sánh sai số trên cùng các cặp sản phẩm và ngày."""
+    models = list(report["test_metrics"])
+    wapes = [report["test_metrics"][m].get("WAPE", 0) for m in models]
+    maes = [report["test_metrics"][m].get("MAE", 0) for m in models]
+    rmses = [report["test_metrics"][m].get("RMSE", 0) for m in models]
+
+    fig, axes = plt.subplots(1, 3, figsize=(15, 4.5))
+    colors = ["#94a3b8", "#38bdf8", "#60a5fa", "#818cf8", "#34d399"]
+
+    axes[0].bar(models, wapes, color=colors)
+    axes[0].set_title("Test WAPE (Lower is Better)")
+    axes[0].set_ylabel("WAPE")
+    axes[0].axhline(1.0, color="r", linestyle="--", alpha=0.7, label="WAPE = 1.0")
+    axes[0].tick_params(axis="x", rotation=20)
+    axes[0].legend()
+
+    axes[1].bar(models, maes, color=colors)
+    axes[1].set_title("Test MAE (Lower is Better)")
+    axes[1].set_ylabel("MAE")
+    axes[1].tick_params(axis="x", rotation=20)
+
+    axes[2].bar(models, rmses, color=colors)
+    axes[2].set_title("Test RMSE (Lower is Better)")
+    axes[2].set_ylabel("RMSE")
+    axes[2].tick_params(axis="x", rotation=20)
+
+    plt.tight_layout()
+    fig_path = FIGURE_DIR / "intermittent_models_comparison.png"
+    plt.savefig(fig_path, dpi=180)
+    plt.close()
+
+
 def main():
+    print("DỰ BÁO SẢN PHẨM BÁN NGẮT QUÃNG", flush=True)
     REPORT_DIR.mkdir(exist_ok=True, parents=True)
     FIGURE_DIR.mkdir(exist_ok=True, parents=True)
     PRED_DIR.mkdir(exist_ok=True, parents=True)
 
-    print("Loading chronological daily demand splits...")
+    step(1, 3, "Đọc dữ liệu và đối chiếu mã sản phẩm giữa ba tập")
     train_df, val_df, test_df = (
         pd.read_parquet(DATA_MODEL / f"{split}.parquet", columns=KEYS + ["DailyDemand"])
         for split in ("train", "val", "test")
@@ -138,8 +189,8 @@ def main():
     if daily_df.duplicated(KEYS).any():
         raise ValueError("Features contain duplicate product/date keys. Run feature_engineering.py again.")
 
-    print(f"Total time-series rows for {len(test_products)} modeled products: {len(daily_df)}")
-    print("Tuning hyperparameters on validation split...")
+    print(f"    {len(test_products)} mã sản phẩm, {len(daily_df)} dòng sản phẩm–ngày")
+    step(2, 3, "Chọn tham số theo WAPE validation")
 
     alpha_grid = [0.05, 0.10, 0.15, 0.20, 0.30]
     beta_grid = [0.05, 0.10, 0.20, 0.30, 0.40]
@@ -158,24 +209,16 @@ def main():
     y_val_actual = np.concatenate([s[m] for s, m in zip(grouped_series, val_slices)])
     y_test_actual = np.concatenate([s[m] for s, m in zip(grouped_series, test_slices)])
 
-    best_croston_alpha = 0.05
-    best_croston_wape = float("inf")
-    for a in alpha_grid:
-        val_preds = [croston_forecast(s, alpha=a, sba=False)[m] for s, m in zip(grouped_series, val_slices)]
-        metrics = evaluate_predictions(y_val_actual, np.concatenate(val_preds))
-        if metrics["WAPE"] < best_croston_wape:
-            best_croston_wape = metrics["WAPE"]
-            best_croston_alpha = a
+    print("    Đang thử alpha cho Croston", flush=True)
+    best_croston_alpha, best_croston_wape = select_croston_alpha(
+        grouped_series, val_slices, y_val_actual, alpha_grid, sba=False
+    )
+    print("    Đang thử alpha cho SBA", flush=True)
+    best_sba_alpha, best_sba_wape = select_croston_alpha(
+        grouped_series, val_slices, y_val_actual, alpha_grid, sba=True
+    )
 
-    best_sba_alpha = 0.05
-    best_sba_wape = float("inf")
-    for a in alpha_grid:
-        val_preds = [croston_forecast(s, alpha=a, sba=True)[m] for s, m in zip(grouped_series, val_slices)]
-        metrics = evaluate_predictions(y_val_actual, np.concatenate(val_preds))
-        if metrics["WAPE"] < best_sba_wape:
-            best_sba_wape = metrics["WAPE"]
-            best_sba_alpha = a
-
+    print("    Đang thử các cặp alpha và beta cho TSB", flush=True)
     best_tsb_params = (0.10, 0.20)
     best_tsb_wape = float("inf")
     for a in alpha_grid:
@@ -186,11 +229,11 @@ def main():
                 best_tsb_wape = metrics["WAPE"]
                 best_tsb_params = (a, b)
 
-    print(f"Best Croston alpha: {best_croston_alpha} (Val WAPE: {best_croston_wape:.5f})")
-    print(f"Best SBA alpha:     {best_sba_alpha} (Val WAPE: {best_sba_wape:.5f})")
-    print(f"Best TSB params:    alpha={best_tsb_params[0]}, beta={best_tsb_params[1]} (Val WAPE: {best_tsb_wape:.5f})")
+    print(f"    Croston · alpha = {best_croston_alpha} (WAPE validation: {best_croston_wape:.2%})")
+    print(f"    SBA · alpha = {best_sba_alpha} (WAPE validation: {best_sba_wape:.2%})")
+    print(f"    TSB · alpha={best_tsb_params[0]}, beta={best_tsb_params[1]} (WAPE validation: {best_tsb_wape:.2%})")
 
-    print("Evaluating models on TEST split...")
+    step(3, 3, "Chấm dự báo trên test và ghi kết quả")
     y_croston_test = np.concatenate([croston_forecast(s, alpha=best_croston_alpha, sba=False)[m] for s, m in zip(grouped_series, test_slices)])
     y_sba_test = np.concatenate([croston_forecast(s, alpha=best_sba_alpha, sba=True)[m] for s, m in zip(grouped_series, test_slices)])
     y_tsb_test = np.concatenate([tsb_forecast(s, alpha=best_tsb_params[0], beta=best_tsb_params[1])[m] for s, m in zip(grouped_series, test_slices)])
@@ -247,37 +290,8 @@ def main():
     report_path = REPORT_DIR / "intermittent_models_report.json"
     with open(report_path, "w") as f:
         json.dump(report, f, indent=2)
-    print(f"Report saved to {report_path}")
 
-    models = list(report["test_metrics"])
-    wapes = [report["test_metrics"][m].get("WAPE", 0) for m in models]
-    maes = [report["test_metrics"][m].get("MAE", 0) for m in models]
-    rmses = [report["test_metrics"][m].get("RMSE", 0) for m in models]
-
-    fig, axes = plt.subplots(1, 3, figsize=(15, 4.5))
-    colors = ["#94a3b8", "#38bdf8", "#60a5fa", "#818cf8", "#34d399"]
-
-    axes[0].bar(models, wapes, color=colors)
-    axes[0].set_title("Test WAPE (Lower is Better)")
-    axes[0].set_ylabel("WAPE")
-    axes[0].axhline(1.0, color="r", linestyle="--", alpha=0.7, label="WAPE = 1.0")
-    axes[0].tick_params(axis="x", rotation=20)
-    axes[0].legend()
-
-    axes[1].bar(models, maes, color=colors)
-    axes[1].set_title("Test MAE (Lower is Better)")
-    axes[1].set_ylabel("MAE")
-    axes[1].tick_params(axis="x", rotation=20)
-
-    axes[2].bar(models, rmses, color=colors)
-    axes[2].set_title("Test RMSE (Lower is Better)")
-    axes[2].set_ylabel("RMSE")
-    axes[2].tick_params(axis="x", rotation=20)
-
-    plt.tight_layout()
-    fig_path = FIGURE_DIR / "intermittent_models_comparison.png"
-    plt.savefig(fig_path, dpi=180)
-    plt.close()
+    plot_test_scores(report)
 
     sample_df = test_aligned.head(1000).copy()
     sample_df["Croston_Pred"] = sample_df["Croston_Pred"].round(3)
@@ -285,7 +299,8 @@ def main():
     sample_df["TSB_Pred"] = sample_df["TSB_Pred"].round(3)
     sample_path = REPORT_DIR / "intermittent_predictions_sample.csv"
     sample_df.to_csv(sample_path, index=False)
-    print("Done.")
+    show_scores("KẾT QUẢ TEST · So sánh trên cùng sản phẩm và ngày", report["test_metrics"])
+    print(f"Báo cáo: {report_path}")
 
 
 if __name__ == "__main__":

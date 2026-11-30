@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from forecast_console import show_scores, step
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -67,21 +68,8 @@ def evaluate_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, float]
     }
 
 
-def main():
-    REPORT_DIR.mkdir(exist_ok=True, parents=True)
-    FIGURE_DIR.mkdir(exist_ok=True, parents=True)
-    DATA_MODEL.mkdir(exist_ok=True, parents=True)
-
-    daily_prediction_path = PRED_DIR / "test_predictions.parquet"
-    daily_predictions = None
-    if daily_prediction_path.exists():
-        daily_predictions = read_aligned_predictions(
-            daily_prediction_path, REPORT_DIR / "modeling_report.json", DATA_MODEL,
-            pd.read_parquet(DATA_MODEL / "test.parquet", columns=KEYS + ["DailyDemand"]),
-            "PredictedDemand", "modeling.py",
-        )
-
-    print("Loading product daily demand...")
+def build_weekly_panel():
+    """Gom từng mã thành tuần đủ bảy ngày và tạo đặc trưng từ các tuần trước."""
     daily_file = DATA_PROCESSED / "product_daily_demand.parquet"
     daily_df = pd.read_parquet(
         daily_file,
@@ -104,7 +92,7 @@ def main():
     daily_df["WeekStart"] = daily_df["Date"] - pd.to_timedelta(daily_df["Date"].dt.dayofweek, unit="D")
     daily_df["WeekEnd"] = daily_df["WeekStart"] + pd.Timedelta(days=6)
 
-    print(f"Aggregating {len(keep_products)} modeled products to complete 7-day weeks...")
+    print(f"    Gom {len(keep_products)} mã sản phẩm thành các tuần đủ 7 ngày")
     weekly_df = (
         daily_df.groupby(["StockCode", "WeekStart", "WeekEnd"], as_index=False)
         .agg(
@@ -128,7 +116,7 @@ def main():
     weekly_df.drop(columns=["_pf"], inplace=True)
 
     zero_ratio = float((weekly_df["WeeklyDemand"] == 0).mean())
-    print(f"Weekly dataset total rows: {len(weekly_df)}, zero demand ratio: {zero_ratio * 100:.2f}%")
+    print(f"    {len(weekly_df)} dòng sản phẩm–tuần, {zero_ratio:.2%} có lượng bán bằng 0")
 
     # Calendar features
     weekly_df["Year"] = weekly_df["WeekStart"].dt.year
@@ -153,22 +141,11 @@ def main():
     weekly_df["InvoiceCountLag_1W"] = weekly_df.groupby("StockCode")["InvoiceCount"].shift(1)
 
     weekly_df = weekly_df.dropna(subset=["Lag_1W"]).copy()
+    return weekly_df, keep_products, zero_ratio
 
-    # Strict non-overlapping split boundaries: neither start nor end of a week may cross a split boundary
-    train_mask = weekly_df["WeekEnd"] <= TRAIN_END
-    val_mask = (weekly_df["WeekStart"] >= VAL_START) & (weekly_df["WeekEnd"] <= VAL_END)
-    test_mask = weekly_df["WeekStart"] >= TEST_START
 
-    train_df = weekly_df[train_mask].copy()
-    val_df = weekly_df[val_mask].copy()
-    test_df = weekly_df[test_mask].copy()
-
-    print(f"Strict Weekly Splits: Train={len(train_df)}, Val={len(val_df)}, Test={len(test_df)}")
-
-    train_df.to_parquet(DATA_MODEL / "weekly_train.parquet", index=False)
-    val_df.to_parquet(DATA_MODEL / "weekly_val.parquet", index=False)
-    test_df.to_parquet(DATA_MODEL / "weekly_test.parquet", index=False)
-
+def evaluate_weekly_models(train_df, val_df, test_df):
+    """Chọn ngưỡng theo MAE validation, rồi so các mô hình theo WAPE validation."""
     feature_cols = [
         "Month", "WeekOfYear",
         "Lag_1W", "Lag_2W", "Lag_4W", "Lag_8W",
@@ -206,7 +183,7 @@ def main():
     }
 
     # 2. TwoStageWeekly (Hurdle Classifier + L1 Regressor)
-    print("Training TwoStageWeekly (Hurdle) on weekly dataset...")
+    print("    Đang học TwoStageWeekly", flush=True)
     w_clf = make_pipeline(
         clone(transformer),
         HistGradientBoostingClassifier(max_iter=180, max_leaf_nodes=31, l2_regularization=2.0, random_state=42),
@@ -254,7 +231,7 @@ def main():
         pass
 
     for name, est in models.items():
-        print(f"Training {name} on weekly dataset...")
+        print(f"    Đang học {name}", flush=True)
         pipe = make_pipeline(clone(transformer), est)
         pipe.fit(X_train, y_train)
         val_pred = np.maximum(0.0, pipe.predict(X_val))
@@ -266,7 +243,77 @@ def main():
 
     candidate_models = [name for name in results if not name.endswith("_Baseline")]
     best_model_name = min(candidate_models, key=lambda m: results[m]["val"]["WAPE"])
+    return results, best_model_name
 
+
+def plot_weekly_scores(results):
+    """Vẽ ba chỉ số test cho từng phương pháp."""
+    plot_models = [m for m in results.keys() if results[m]["test"]]
+    test_wapes = [results[m]["test"]["WAPE"] for m in plot_models]
+    test_r2s = [results[m]["test"]["R2"] for m in plot_models]
+    test_maes = [results[m]["test"]["MAE"] for m in plot_models]
+
+    fig, axes = plt.subplots(1, 3, figsize=(16, 4.8))
+    colors = ["#94a3b8", "#10b981", "#38bdf8", "#818cf8", "#34d399", "#f59e0b", "#ec4899", "#6366f1", "#64748b"][:len(plot_models)]
+
+    axes[0].bar(plot_models, test_wapes, color=colors)
+    axes[0].set_title("Weekly Test WAPE (Lower is Better)")
+    axes[0].set_ylabel("WAPE")
+    axes[0].axhline(1.0, color="r", linestyle="--", alpha=0.6)
+    axes[0].tick_params(axis="x", rotation=30)
+
+    axes[1].bar(plot_models, test_r2s, color=colors)
+    axes[1].set_title("Weekly Test R2 (Higher is Better)")
+    axes[1].set_ylabel("R2 Score")
+    axes[1].tick_params(axis="x", rotation=30)
+
+    axes[2].bar(plot_models, test_maes, color=colors)
+    axes[2].set_title("Weekly Test MAE (Lower is Better)")
+    axes[2].set_ylabel("MAE")
+    axes[2].tick_params(axis="x", rotation=30)
+
+    plt.tight_layout()
+    fig_path = FIGURE_DIR / "weekly_model_comparison.png"
+    plt.savefig(fig_path, dpi=180)
+    plt.close()
+
+
+def main():
+    print("DỰ BÁO LƯỢNG BÁN THEO TUẦN", flush=True)
+    REPORT_DIR.mkdir(exist_ok=True, parents=True)
+    FIGURE_DIR.mkdir(exist_ok=True, parents=True)
+    DATA_MODEL.mkdir(exist_ok=True, parents=True)
+
+    step(1, 3, "Kiểm tra đầu vào và chuẩn bị dữ liệu tuần")
+    daily_prediction_path = PRED_DIR / "test_predictions.parquet"
+    daily_predictions = None
+    if daily_prediction_path.exists():
+        daily_predictions = read_aligned_predictions(
+            daily_prediction_path, REPORT_DIR / "modeling_report.json", DATA_MODEL,
+            pd.read_parquet(DATA_MODEL / "test.parquet", columns=KEYS + ["DailyDemand"]),
+            "PredictedDemand", "modeling.py",
+        )
+
+    weekly_df, keep_products, zero_ratio = build_weekly_panel()
+    # Strict non-overlapping split boundaries: neither start nor end of a week may cross a split boundary
+    train_mask = weekly_df["WeekEnd"] <= TRAIN_END
+    val_mask = (weekly_df["WeekStart"] >= VAL_START) & (weekly_df["WeekEnd"] <= VAL_END)
+    test_mask = weekly_df["WeekStart"] >= TEST_START
+
+    train_df = weekly_df[train_mask].copy()
+    val_df = weekly_df[val_mask].copy()
+    test_df = weekly_df[test_mask].copy()
+
+    print(f"    Số dòng theo tập: train={len(train_df)}, Val={len(val_df)}, Test={len(test_df)}")
+
+    train_df.to_parquet(DATA_MODEL / "weekly_train.parquet", index=False)
+    val_df.to_parquet(DATA_MODEL / "weekly_val.parquet", index=False)
+    test_df.to_parquet(DATA_MODEL / "weekly_test.parquet", index=False)
+
+    step(2, 3, "Huấn luyện mô hình tuần và so sánh WAPE validation")
+    results, best_model_name = evaluate_weekly_models(train_df, val_df, test_df)
+
+    step(3, 3, "Tổng hợp đối chứng và lưu kết quả")
     daily_model = None
     if daily_predictions is not None:
         daily_reference, daily_report = daily_predictions
@@ -317,37 +364,14 @@ def main():
     report_file = REPORT_DIR / "weekly_modeling_report.json"
     with open(report_file, "w") as f:
         json.dump(report, f, indent=2)
-    print(f"Weekly report saved to {report_file}")
 
-    plot_models = [m for m in results.keys() if results[m]["test"]]
-    test_wapes = [results[m]["test"]["WAPE"] for m in plot_models]
-    test_r2s = [results[m]["test"]["R2"] for m in plot_models]
-    test_maes = [results[m]["test"]["MAE"] for m in plot_models]
-
-    fig, axes = plt.subplots(1, 3, figsize=(16, 4.8))
-    colors = ["#94a3b8", "#10b981", "#38bdf8", "#818cf8", "#34d399", "#f59e0b", "#ec4899", "#6366f1", "#64748b"][:len(plot_models)]
-
-    axes[0].bar(plot_models, test_wapes, color=colors)
-    axes[0].set_title("Weekly Test WAPE (Lower is Better)")
-    axes[0].set_ylabel("WAPE")
-    axes[0].axhline(1.0, color="r", linestyle="--", alpha=0.6)
-    axes[0].tick_params(axis="x", rotation=30)
-
-    axes[1].bar(plot_models, test_r2s, color=colors)
-    axes[1].set_title("Weekly Test R2 (Higher is Better)")
-    axes[1].set_ylabel("R2 Score")
-    axes[1].tick_params(axis="x", rotation=30)
-
-    axes[2].bar(plot_models, test_maes, color=colors)
-    axes[2].set_title("Weekly Test MAE (Lower is Better)")
-    axes[2].set_ylabel("MAE")
-    axes[2].tick_params(axis="x", rotation=30)
-
-    plt.tight_layout()
-    fig_path = FIGURE_DIR / "weekly_model_comparison.png"
-    plt.savefig(fig_path, dpi=180)
-    plt.close()
-    print("Done.")
+    plot_weekly_scores(results)
+    show_scores(f"KẾT QUẢ TEST · Mô hình đã chọn: {best_model_name}", {
+        best_model_name: results[best_model_name]["test"],
+        "Lượng bán tuần trước": results["Lag1W_Baseline"]["test"],
+        "Trung bình 8 tuần": results["RollingMean8W_Baseline"]["test"],
+    })
+    print(f"Báo cáo: {report_file}")
 
 
 if __name__ == "__main__":
