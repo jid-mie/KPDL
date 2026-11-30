@@ -5,9 +5,9 @@
   "prediction_artifact": {
     "sha256": "6874f60660dda475b72555cefc45ecfa20b5d02a947d7e6f9da3189782b17dc3",
     "split_sha256": {
-      "train": "91381b01bfe6926bb45b999b3e32805a07882d94b2f291a2bfd54bbbde14265c",
-      "val": "cfff09a413bb4ac9a466019e57249e16feffcc88bab6ecee7d102663e6fc21f8",
-      "test": "48c931f44d5ba04a94c411ae4e406fdbd2c558bf6e4041d16bebf4de62ef5cc4"
+      "train": "fc4584f2adc528804bf8ffae2ce751009eb169059e89668593e4df50deabe462",
+      "val": "5d9baad542894d81b94bb9948dc4534d1496dcb001ff885cd684ab749953ceef",
+      "test": "5f55bbb6e295d7168b7e8901fb55d456d8b189de3db4ba32b0913af7efb1e2bd"
     }
   },
   "best_hyperparameters": {
@@ -48,10 +48,10 @@
       "R2": 0.06807
     },
     "TwoStageDemand": {
-      "MAE": 3.24388,
-      "RMSE": 25.27408,
-      "WAPE": 0.9005,
-      "R2": 0.10117
+      "MAE": 3.24325,
+      "RMSE": 25.24161,
+      "WAPE": 0.90032,
+      "R2": 0.10348
     },
     "Lag1_Baseline": {
       "MAE": 5.23882,
@@ -64,6 +64,6 @@
     "Croston (1972) updates demand size and inter-demand interval only when positive sales occur, keeping forecasts flat during zero runs.",
     "SBA (Syntetos-Boylan Approximation, 2001) multiplies Croston by (1 - alpha/2) to correct inversion bias, slightly reducing over-forecasting.",
     "TSB updates the demand probability each day and achieved test WAPE 1.25794.",
-    "The selected daily model, TwoStageDemand, achieved test WAPE 0.90050 on the same product/date keys."
+    "The selected daily model, TwoStageDemand, achieved test WAPE 0.90032 on the same product/date keys."
   ]
 }
