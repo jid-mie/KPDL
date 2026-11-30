@@ -1,0 +1,886 @@
+"""Sinh trang project_map.html: sơ đồ trực quan cách vận hành dự án KPDL.
+
+Chỉ dùng thư viện chuẩn. Chạy lại sau mỗi lần cập nhật code/báo cáo:
+
+    python build_project_map.py
+
+Trang nhúng sẵn nội dung các file (code, JSON, CSV xem trước, Markdown) nên chỉ cần
+mở project_map.html bằng trình duyệt. Ảnh biểu đồ được tham chiếu theo đường dẫn tương đối.
+"""
+
+from __future__ import annotations
+
+import csv
+import json
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+OUT = ROOT / "project_map.html"
+CSV_PREVIEW_ROWS = 120
+JSON_MAX_LINES = 600
+
+# ---------------------------------------------------------------------------
+# Mô tả các bước pipeline (nội dung lấy từ HUONG_DAN_VAN_DAP.md, lượt chạy 26/11/2026)
+# ---------------------------------------------------------------------------
+STEPS = [
+    {
+        "id": "preprocess", "file": "preprocess.py", "order": 1, "col": 1, "group": "core",
+        "title": "Tiền xử lý",
+        "short": "Làm sạch giao dịch, dựng bảng sản phẩm × ngày",
+        "purpose": "Biến file Excel thô thành giao dịch sạch và một bảng nhu cầu đều đặn: mỗi mã hàng có đủ mọi ngày, ngày không bán thì lượng bán = 0.",
+        "how": [
+            "Đọc 2 sheet của workbook, chuẩn hóa tên cột, mã hàng, mô tả, thời gian.",
+            "Loại hóa đơn hủy, số lượng âm, giá ≤ 0, dòng trùng, dòng thiếu trường bắt buộc.",
+            "Điền mô tả thiếu bằng mô tả phổ biến nhất của cùng mã; giữ nguyên khách chưa định danh.",
+            "Tách nhánh <b>hàng hóa</b> bằng quy tắc chữ số + bảng ngoại lệ (giữ DCGSSBOY/DCGSSGIRL; loại C2, voucher 22016, ADJUST2, TEST…).",
+            "Sinh đủ cặp (StockCode, Date): ngày không có giao dịch → DailyDemand = 0, InvoiceCount = 0.",
+        ],
+        "inputs": ["online_retail_II.xlsx"],
+        "outputs": [
+            "data/processed/transactions_clean.parquet",
+            "data/processed/product_daily_demand.parquet",
+            "reports/preprocessing_report.json",
+            "reports/preprocessing_removals.csv",
+        ],
+        "figures": [],
+        "metrics": [
+            ["Dòng gốc", "1.067.371"], ["Bị loại", "59.458"], ["Giao dịch sạch", "1.007.913"],
+            ["Dòng sản phẩm × ngày", "3.488.819"], ["Tỷ lệ ngày bán = 0", "84,81%"],
+        ],
+        "anchors": ["is_merchandise_code", "load_workbook", "main"],
+    },
+    {
+        "id": "eda", "file": "eda.py", "order": 2, "col": 2, "group": "core",
+        "title": "EDA – Khám phá dữ liệu",
+        "short": "Thống kê theo thời gian, mã, khách, quốc gia",
+        "purpose": "Mô tả bức tranh kinh doanh: doanh thu theo tháng/tuần, mức tập trung doanh thu theo mã, phân bố khách hàng và quốc gia.",
+        "how": [
+            "Gom giao dịch sạch theo ngày → resample tháng (MS) và tuần (W-MON).",
+            "Xếp hạng mã theo doanh thu; tính tỷ trọng của 10% mã đứng đầu.",
+            "Thống kê khách đã định danh và 43 quốc gia.",
+            "Lưu ý: bảng theo mã dùng <b>toàn bộ</b> giao dịch sạch nên có thể chứa mã phí (vd. M = Manual).",
+        ],
+        "inputs": ["data/processed/transactions_clean.parquet"],
+        "outputs": [
+            "reports/eda_report.json", "reports/monthly_sales.csv", "reports/weekly_sales.csv",
+            "reports/product_summary.csv", "reports/customer_summary.csv", "reports/country_summary.csv",
+        ],
+        "figures": [
+            "reports/figures/monthly_revenue.png", "reports/figures/monthly_quantity.png",
+            "reports/figures/weekly_quantity.png", "reports/figures/country_revenue_top10.png",
+            "reports/figures/customer_revenue_distribution.png",
+        ],
+        "metrics": [["Quốc gia", "43"], ["Top 10% mã chiếm", "63,17% doanh thu"], ["Đỉnh doanh thu", "11/2011"]],
+        "anchors": ["main"],
+    },
+    {
+        "id": "mining", "file": "mining.py", "order": 5, "col": 2, "group": "core",
+        "title": "Apriori & Bất thường",
+        "short": "Luật đồng mua + gắn cờ ngày/sản phẩm bất thường",
+        "purpose": "Tìm các mặt hàng thường được mua cùng nhau và đánh dấu các ngày/sản phẩm có lượng bán khác thường để xem xét.",
+        "how": [
+            "<b>Apriori:</b> mỗi hóa đơn hàng hóa là một giỏ (không lặp mã). support ≥ 0,5%, confidence ≥ 15%.",
+            "Ví dụ luật 22746 → 22745: support 1,17%, confidence 81,74%, lift 45,95.",
+            "<b>Bất thường cấp ngày:</b> so tổng lượng/doanh thu với trung vị tối đa 28 ngày có giao dịch trước đó; cờ khi tỷ lệ ≥ 3 hoặc ≤ 0,33.",
+            "<b>Bất thường cấp sản phẩm:</b> ngưỡng Tukey Q3 + 1,5·IQR trên tối đa 90 ngày có bán trước đó.",
+            "Isolation Forest dùng bổ sung để phân tích hồi cứu.",
+        ],
+        "inputs": ["data/processed/transactions_clean.parquet", "data/processed/product_daily_demand.parquet"],
+        "outputs": [
+            "reports/association_rules.csv", "reports/association_rules.json",
+            "reports/daily_anomalies.csv", "reports/anomaly_report.json",
+            "reports/product_demand_anomalies.parquet",
+        ],
+        "figures": [
+            "reports/figures/association_rules_support_lift.png",
+            "reports/figures/daily_quantity_anomalies.png", "reports/figures/daily_revenue_anomalies.png",
+        ],
+        "metrics": [
+            ["Số giỏ (hóa đơn)", "39.516"], ["Số luật", "5.187"], ["Cờ lượng bán / doanh thu", "30 / 29"],
+            ["Cờ cấp sản phẩm", "41.138 / 529.790"],
+        ],
+        "anchors": ["apriori_rules", "detect_anomalies", "main"],
+    },
+    {
+        "id": "feature_engineering", "file": "feature_engineering.py", "order": 3, "col": 2, "group": "core",
+        "title": "Đặc trưng & chia tập",
+        "short": "Lag, rolling, giá trễ; chia train/val/test theo thời gian",
+        "purpose": "Tạo đặc trưng chỉ dùng dữ liệu quá khứ (≤ t−1) để dự báo ngày t, rồi chia tập theo đúng thứ tự thời gian.",
+        "how": [
+            "Chỉ dùng train để lọc mã có ≥ 10 ngày bán → giữ 3.268 mã.",
+            "Đặc trưng lịch (năm, tháng, thứ, tuần, ngày lễ UK).",
+            "Lag_1/7/14/28, RollingMean_7/14/28, RollingSum_7, RollingStd_28, DaysSinceLastSale.",
+            "Giá điền xuôi rồi dịch 1 ngày (PriceLag_1, PriceChange); số hóa đơn trễ.",
+            "<b>Chống rò rỉ:</b> nhãn cụm và thống kê toàn kỳ train chỉ để mô tả, không đưa vào mô hình.",
+        ],
+        "inputs": ["data/processed/product_daily_demand.parquet"],
+        "outputs": [
+            "data/model/train.parquet", "data/model/val.parquet", "data/model/test.parquet",
+            "data/model/features_full.parquet", "reports/feature_engineering_report.json",
+        ],
+        "figures": [],
+        "metrics": [["Mã được giữ", "3.268"], ["Tổng dòng", "2.415.052"], ["Số đặc trưng", "19"]],
+        "anchors": ["filter_low_frequency", "build_history_features", "build_price_features", "main"],
+    },
+    {
+        "id": "clustering", "file": "clustering.py", "order": 4, "col": 3, "group": "core",
+        "title": "K-Means phân cụm sản phẩm",
+        "short": "3 nhóm nhu cầu trên tập train",
+        "purpose": "Phân nhóm sản phẩm theo hành vi bán để mô tả (không dùng làm đặc trưng dự báo).",
+        "how": [
+            "4 đặc trưng/mã trên train: AvgDailyDemand, ActiveDays, AvgUnitPrice, DemandStd → chuẩn hóa z-score.",
+            "Thử k = 2..8, vẽ Elbow (inertia) và Silhouette.",
+            "Chọn k = 3 để mô tả 3 nhóm (silhouette 0,5468; k = 2 cao hơn: 0,6224 — có báo cả hai).",
+        ],
+        "inputs": ["data/model/train.parquet"],
+        "outputs": ["data/processed/product_clusters.csv", "data/processed/product_clusters.parquet", "reports/clustering_report.json"],
+        "figures": ["reports/figures/cluster_selection.png"],
+        "metrics": [["k được chọn", "3"], ["Số mã mỗi cụm", "2.545 / 676 / 47"], ["Silhouette", "0,5468"]],
+        "anchors": ["build_clustering_features", "evaluate_k_range", "fit_product_kmeans", "run_clustering"],
+    },
+    {
+        "id": "modeling", "file": "modeling.py", "order": 6, "col": 3, "group": "core",
+        "title": "Dự báo ngày (bài toán chính)",
+        "short": "So 5 mô hình, chọn TwoStageDemand",
+        "purpose": "Dự báo lượng bán ngày t cho từng mã. Chọn mô hình theo MAE trên validation, chấm cuối cùng trên test.",
+        "how": [
+            "Huấn luyện trên 250.000 dòng lấy mẫu cố định từ train.",
+            "Ứng viên: LinearRegression, RandomForest, HistGradientBoosting, XGBoost, TwoStageDemand.",
+            "<b>TwoStageDemand</b> = phân loại “có bán?” + hồi quy “bán bao nhiêu khi có bán”; ngưỡng xác suất 0,75 chọn trên validation.",
+            "So với baseline: luôn dự báo 0 (WAPE = 1) và Lag-1.",
+            "Ghi dấu vân tay (sha256) của tệp dự báo + tập chia để các bước sau kiểm tra.",
+        ],
+        "inputs": ["data/model/train.parquet", "data/model/val.parquet", "data/model/test.parquet"],
+        "outputs": [
+            "data/model/predictions/test_predictions.parquet",
+            "data/model/predictions/test_predictions_sample.csv",
+            "reports/modeling_report.json",
+        ],
+        "figures": ["reports/figures/demand_forecast_test.png"],
+        "metrics": [["WAPE test", "0,9005"], ["Luôn dự báo 0", "1,0000"], ["Lag-1", "1,4543"], ["MAE test", "3,244"]],
+        "anchors": ["main", "metrics"],
+    },
+    {
+        "id": "weekly_forecasting", "file": "weekly_forecasting.py", "order": 7, "col": 4, "group": "ext",
+        "title": "Dự báo tuần (mở rộng)",
+        "short": "Gom Thứ Hai–Chủ nhật, chọn TwoStageWeekly",
+        "purpose": "Dự báo phát hành đầu tuần cho từng mã. Đối chứng với Lag-1W, trung bình 8 tuần và tổng rolling từ mô hình ngày.",
+        "how": [
+            "Gom tuần đủ 7 ngày (loại tuần thiếu) trước khi tạo lag; tuần mục tiêu phải nằm trọn trong tập.",
+            "Giá chỉ ffill + shift(1), không bfill qua ranh giới tập.",
+            "Ứng viên: Ridge, RF, XGBoost, HistGB_L1, TwoStageWeekly; chọn theo WAPE validation.",
+        ],
+        "inputs": [
+            "data/processed/product_daily_demand.parquet", "data/model/test.parquet",
+            "data/model/predictions/test_predictions.parquet", "reports/modeling_report.json",
+        ],
+        "outputs": [
+            "data/model/weekly_train.parquet", "data/model/weekly_val.parquet", "data/model/weekly_test.parquet",
+            "reports/weekly_modeling_report.json",
+        ],
+        "figures": ["reports/figures/weekly_model_comparison.png"],
+        "metrics": [["WAPE test", "0,6387"], ["Trung bình 8 tuần", "0,7276"], ["Lag-1W", "0,8563"]],
+        "anchors": ["evaluate_metrics", "main"],
+    },
+    {
+        "id": "intermittent_models", "file": "intermittent_models.py", "order": 8, "col": 4, "group": "ext",
+        "title": "Nhu cầu gián đoạn (mở rộng)",
+        "short": "Croston, SBA, TSB",
+        "purpose": "Các mô hình chuyên cho chuỗi nhiều số 0: dự báo từng bước rồi cập nhật sau khi thấy giá trị thật.",
+        "how": [
+            "Croston: làm mượt lượng bán dương và khoảng cách giữa các lần bán.",
+            "SBA: Croston + hệ số hiệu chỉnh chệch.",
+            "TSB: cập nhật xác suất có bán mỗi ngày, kể cả ngày bằng 0.",
+        ],
+        "inputs": [
+            "data/model/train.parquet", "data/model/val.parquet", "data/model/test.parquet",
+            "data/model/predictions/test_predictions.parquet", "reports/modeling_report.json",
+        ],
+        "outputs": [
+            "data/model/predictions/intermittent_test_predictions.parquet",
+            "reports/intermittent_models_report.json", "reports/intermittent_predictions_sample.csv",
+        ],
+        "figures": ["reports/figures/intermittent_models_comparison.png"],
+        "metrics": [["WAPE Croston", "1,5439"], ["WAPE SBA", "1,6123"], ["WAPE TSB", "1,2579"]],
+        "anchors": ["croston_forecast", "tsb_forecast", "evaluate_predictions", "main"],
+    },
+    {
+        "id": "inventory_cost", "file": "inventory_cost.py", "order": 9, "col": 5, "group": "ext",
+        "title": "Mô phỏng chi phí tồn kho",
+        "short": "Newsvendor: chi phí thiếu vs thừa",
+        "purpose": "Đổi dự báo thành lượng chuẩn bị q, tính chi phí C<sub>u</sub>·max(0, y−q) + C<sub>o</sub>·max(0, q−y) cho 4 kịch bản chi phí giả định.",
+        "how": [
+            "So các phương án: Lag-1, TSB, TwoStageDemand, Quantile 0,75/0,90, Hurdle_Newsvendor_Opt.",
+            "Hurdle chọn ngưỡng, phân vị, hệ số trên validation cho từng kịch bản.",
+            "Thêm thước đo tỷ lệ đáp ứng sản lượng (fill rate) và service level.",
+        ],
+        "inputs": [
+            "data/model/train.parquet", "data/model/val.parquet", "data/model/test.parquet",
+            "data/model/predictions/test_predictions.parquet",
+            "data/model/predictions/intermittent_test_predictions.parquet",
+            "reports/modeling_report.json", "reports/intermittent_models_report.json",
+        ],
+        "outputs": ["reports/inventory_cost_report.json"],
+        "figures": ["reports/figures/inventory_cost_scenarios.png", "reports/figures/service_level_tradeoff.png"],
+        "metrics": [["Balanced", "Hurdle · 3,00 triệu"], ["Retail Standard", "Hurdle · 7,57 triệu"],
+                    ["Premium", "Quantile 0,90 · 16,45 triệu"], ["High Holding", "Hurdle · 3,17 triệu"]],
+        "anchors": ["calculate_inventory_cost", "main"],
+    },
+]
+
+SOURCE_NODE = {
+    "id": "source", "file": "online_retail_II.xlsx", "order": 0, "col": 0, "group": "data",
+    "title": "Dữ liệu gốc", "short": "Online Retail II · 2 sheet · 1,07 triệu dòng",
+}
+
+EDGES = [
+    ("source", "preprocess"),
+    ("preprocess", "eda"), ("preprocess", "mining"), ("preprocess", "feature_engineering"),
+    ("preprocess", "weekly_forecasting"),
+    ("feature_engineering", "clustering"), ("feature_engineering", "modeling"),
+    ("feature_engineering", "intermittent_models"), ("feature_engineering", "inventory_cost"),
+    ("modeling", "weekly_forecasting"), ("modeling", "intermittent_models"), ("modeling", "inventory_cost"),
+    ("intermittent_models", "inventory_cost"),
+]
+
+FILE_NOTES = {
+    "online_retail_II.xlsx": "Workbook gốc (~45 MB) gồm 2 sheet: Year 2009-2010 và Year 2010-2011. Cột: Invoice, StockCode, Description, Quantity, InvoiceDate, Price, Customer ID, Country. File quá lớn để nhúng — mở bằng Excel.",
+    "prediction_artifacts.py": "Module dùng chung: tính sha256 tệp dự báo và các tập chia, rồi kiểm tra khóa (StockCode, Date), độ phủ và lượng bán trước khi ghép dự báo. Được gọi bởi modeling, weekly_forecasting, intermittent_models, inventory_cost.",
+    "HUONG_DAN_VAN_DAP.md": "Cẩm nang ôn tập và vấn đáp — nguồn số liệu của trang này.",
+}
+
+
+def rel(p: Path) -> str:
+    return p.relative_to(ROOT).as_posix()
+
+
+def outline(code: str) -> list[dict]:
+    items = []
+    for i, line in enumerate(code.splitlines(), 1):
+        m = re.match(r"^(\s*)(def|class)\s+(\w+)", line)
+        if m:
+            items.append({"name": m.group(3), "line": i, "kind": m.group(2), "nested": bool(m.group(1))})
+    return items
+
+
+def read_text(p: Path) -> str:
+    return p.read_text(encoding="utf-8-sig", errors="replace")
+
+
+def load_file(path: str) -> dict:
+    p = ROOT / path
+    ext = p.suffix.lower()
+    info: dict = {"path": path, "ext": ext.lstrip("."), "exists": p.exists()}
+    if path in FILE_NOTES:
+        info["note"] = FILE_NOTES[path]
+    if not p.exists():
+        return info
+    info["size"] = p.stat().st_size
+    if ext == ".py":
+        code = read_text(p)
+        info.update(kind="code", content=code, outline=outline(code))
+    elif ext in {".md", ".toml", ".txt"}:
+        info.update(kind="markdown" if ext == ".md" else "text", content=read_text(p))
+    elif ext == ".json":
+        text = read_text(p)
+        try:
+            text = json.dumps(json.loads(text), ensure_ascii=False, indent=2)
+        except json.JSONDecodeError:
+            pass
+        lines = text.splitlines()
+        info.update(kind="json", content="\n".join(lines[:JSON_MAX_LINES]),
+                    truncated=len(lines) > JSON_MAX_LINES, total_lines=len(lines))
+    elif ext == ".csv":
+        with p.open(encoding="utf-8-sig", newline="") as f:
+            rows = list(csv.reader(f))
+        info.update(kind="csv", header=rows[0] if rows else [],
+                    rows=rows[1:CSV_PREVIEW_ROWS + 1], total_rows=max(len(rows) - 1, 0))
+    elif ext in {".png", ".jpg", ".svg"}:
+        info.update(kind="image")
+    else:
+        info.update(kind="binary")
+    return info
+
+
+def collect() -> dict:
+    paths: set[str] = set()
+    for step in STEPS:
+        paths.update([step["file"], *step["inputs"], *step["outputs"], *step["figures"]])
+    for p in ROOT.rglob("*"):
+        if p.is_file() and not any(part.startswith(".") or part == "__pycache__" for part in p.relative_to(ROOT).parts):
+            if p.name in {"uv.lock", OUT.name}:
+                continue
+            paths.add(rel(p))
+    files = {path: load_file(path) for path in sorted(paths)}
+    # Dòng dõi: file nào do bước nào sinh ra / được bước nào đọc
+    for step in STEPS:
+        for o in step["outputs"] + step["figures"]:
+            files[o].setdefault("producedBy", []).append(step["id"])
+        for i in step["inputs"]:
+            files[i].setdefault("usedBy", []).append(step["id"])
+    for path, info in files.items():
+        if not info["exists"]:
+            prod = info.get("producedBy", [])
+            info["note"] = ("File trung gian lớn, không lưu trong git (.gitignore). "
+                            "Sẽ xuất hiện sau khi chạy " + ", ".join(f"{s}.py" for s in prod) + ".")
+        elif info["ext"] == "parquet":
+            info.setdefault("note", "File nhị phân Parquet. Xem bản CSV tương đương cùng thư mục nếu có.")
+    return {
+        "root": ROOT.as_posix(),
+        "steps": STEPS, "source": SOURCE_NODE, "edges": EDGES, "files": files,
+    }
+
+
+def main() -> None:
+    data = json.dumps(collect(), ensure_ascii=False).replace("</", "<\\/")
+    html = TEMPLATE.replace("__DATA__", data)
+    OUT.write_text(html, encoding="utf-8")
+    print(f"Wrote {rel(OUT)} ({OUT.stat().st_size / 1024:.0f} KB)")
+
+
+TEMPLATE = r"""<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bản đồ dự án KPDL</title>
+<link rel="stylesheet" id="hl-light" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
+<link rel="stylesheet" id="hl-dark" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" disabled>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<style>
+:root{
+  --bg:#f6f7f9;--panel:#fff;--ink:#1b1f24;--muted:#5d6670;--line:#dde1e6;--soft:#eef1f4;
+  --core:#2f6fdb;--core-bg:#e8f0fd;--ext:#b5651d;--ext-bg:#fbf0e4;--data:#2e8b57;--data-bg:#e6f4ec;
+  --accent:#2f6fdb;--warn:#a15c00;--warn-bg:#fff4e0;--shadow:0 1px 3px rgba(0,0,0,.06),0 4px 14px rgba(0,0,0,.05);
+  --mono:ui-monospace,"Cascadia Code",Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#111418;--panel:#1a1e24;--ink:#e6e9ed;--muted:#9aa4af;--line:#2c323a;--soft:#222830;
+  --core:#7aa7f5;--core-bg:#1c2a42;--ext:#e0a060;--ext-bg:#3a2a18;--data:#6cc895;--data-bg:#173326;
+  --accent:#7aa7f5;--warn:#f0b357;--warn-bg:#3a2c14;--shadow:0 1px 3px rgba(0,0,0,.4);
+}}
+:root[data-theme="dark"]{
+  --bg:#111418;--panel:#1a1e24;--ink:#e6e9ed;--muted:#9aa4af;--line:#2c323a;--soft:#222830;
+  --core:#7aa7f5;--core-bg:#1c2a42;--ext:#e0a060;--ext-bg:#3a2a18;--data:#6cc895;--data-bg:#173326;
+  --accent:#7aa7f5;--warn:#f0b357;--warn-bg:#3a2c14;--shadow:0 1px 3px rgba(0,0,0,.4);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Segoe UI",system-ui,sans-serif}
+a{color:var(--accent)}
+header.top{position:sticky;top:0;z-index:20;background:var(--panel);border-bottom:1px solid var(--line);
+  display:flex;align-items:center;gap:16px;padding:10px 24px;flex-wrap:wrap}
+header.top h1{font-size:17px;margin:0;font-weight:650}
+nav.tabs{display:flex;gap:4px;flex-wrap:wrap}
+nav.tabs a{padding:6px 12px;border-radius:8px;text-decoration:none;color:var(--muted);font-weight:500}
+nav.tabs a:hover{background:var(--soft);color:var(--ink)}
+.spacer{flex:1}
+button.ghost{background:none;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:5px 10px;cursor:pointer;font:inherit}
+main{max-width:1280px;margin:0 auto;padding:24px}
+section{margin-bottom:48px;scroll-margin-top:70px}
+h2{font-size:22px;margin:0 0 4px}
+.lead{color:var(--muted);margin:0 0 18px;max-width:820px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:18px}
+.kpi{padding:14px 16px}
+.kpi .v{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+.kpi .l{color:var(--muted);font-size:13px}
+.story{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.story .card{padding:16px}
+.story .n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--core-bg);color:var(--core);font-weight:700;font-size:13px;margin-right:6px}
+.story h3{margin:0 0 6px;font-size:15px;display:flex;align-items:center}
+.story p{margin:0;color:var(--muted);font-size:14px}
+/* mini SKU grid */
+.skugrid{display:grid;grid-template-columns:64px repeat(14,1fr);gap:2px;font:11px var(--mono);margin-top:10px}
+.skugrid div{height:20px;display:grid;place-items:center;border-radius:3px;background:var(--soft);color:var(--muted)}
+.skugrid .h{background:none}
+.skugrid .s{background:var(--core);color:#fff}
+.skugrid .t{outline:2px dashed var(--ext);background:var(--ext-bg);color:var(--ext)}
+.skugrid .p{background:var(--core-bg);color:var(--core)}
+/* timeline */
+.timeline{display:flex;height:38px;border-radius:10px;overflow:hidden;margin:10px 0 6px;font-size:13px;font-weight:600}
+.timeline div{display:grid;place-items:center;color:#fff}
+.tl-legend{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+/* pipeline */
+.pipe-wrap{position:relative;padding:20px;overflow-x:auto}
+.pipe{position:relative;display:grid;grid-template-columns:repeat(6,minmax(150px,1fr));gap:34px;min-width:1050px}
+.pipe-col{display:flex;flex-direction:column;justify-content:center;gap:16px}
+.col-title{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:center;margin-bottom:-6px}
+.node{position:relative;z-index:2;background:var(--panel);border:1.5px solid var(--line);border-left:5px solid var(--c);
+  border-radius:10px;padding:9px 11px;cursor:pointer;transition:transform .12s,box-shadow .12s}
+.node:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.node.sel{border-color:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 25%,transparent)}
+.node.dim{opacity:.35}
+.node .fn{font:12px var(--mono);color:var(--c)}
+.node .tt{font-weight:650;font-size:14px;line-height:1.25;margin:2px 0}
+.node .sh{font-size:12px;color:var(--muted);line-height:1.3}
+.node .ord{position:absolute;top:-9px;right:-9px;width:22px;height:22px;border-radius:50%;background:var(--c);color:#fff;
+  font-size:12px;font-weight:700;display:grid;place-items:center}
+.node.core{--c:var(--core)}.node.ext{--c:var(--ext)}.node.data{--c:var(--data)}
+svg.edges{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;overflow:visible}
+svg.edges path{fill:none;stroke:var(--line);stroke-width:2}
+svg.edges path.hot{stroke:var(--accent);stroke-width:2.6}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted);padding:0 20px 16px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+/* detail */
+.detail{margin-top:16px;padding:20px 22px}
+.detail-head{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.detail-head h3{margin:0;font-size:19px}
+.badge{font-size:12px;padding:2px 8px;border-radius:99px;font-weight:600}
+.badge.core{background:var(--core-bg);color:var(--core)}.badge.ext{background:var(--ext-bg);color:var(--ext)}
+.dgrid{display:grid;grid-template-columns:1.3fr 1fr;gap:22px;margin-top:14px}
+.dgrid h4{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.dgrid ul{margin:0;padding-left:18px}.dgrid li{margin-bottom:4px}
+.io{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:start;margin-top:18px}
+.io .arrow{align-self:center;font-size:22px;color:var(--muted);padding-top:20px}
+.chips{display:flex;flex-direction:column;gap:6px}
+.chip{display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;cursor:pointer;
+  font:12.5px var(--mono);background:var(--panel);text-align:left;color:var(--ink);word-break:break-all}
+.chip:hover{border-color:var(--accent);background:var(--soft)}
+.chip .ic{flex:none;width:34px;font:600 10px/1 "Segoe UI",sans-serif;text-transform:uppercase;padding:3px 0;border-radius:4px;text-align:center;
+  background:var(--soft);color:var(--muted)}
+.chip.missing{opacity:.65;border-style:dashed}
+.chip .ic.py{background:var(--core-bg);color:var(--core)}.chip .ic.json{background:var(--ext-bg);color:var(--ext)}
+.chip .ic.csv,.chip .ic.parquet,.chip .ic.xlsx{background:var(--data-bg);color:var(--data)}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.metric{background:var(--soft);border-radius:8px;padding:8px 10px}
+.metric .v{font-weight:700;font-variant-numeric:tabular-nums}.metric .l{font-size:12px;color:var(--muted)}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-top:16px}
+.thumb{cursor:pointer;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
+.thumb img{width:100%;height:110px;object-fit:contain;display:block}
+.thumb span{display:block;padding:4px 8px;font:11px var(--mono);color:#555;background:#f3f3f3;border-top:1px solid #e5e5e5}
+.anchors{display:flex;gap:6px;flex-wrap:wrap}
+.anchors button{font:12px var(--mono);border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:6px;padding:3px 8px;cursor:pointer}
+.anchors button:hover{border-color:var(--accent)}
+/* results */
+.results{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:16px}
+.results .card{padding:16px 18px}
+.results h3{margin:0 0 10px;font-size:16px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.results h3 a{font-size:12px;font-weight:500;cursor:pointer}
+.bars{display:flex;flex-direction:column;gap:7px}
+.bar{display:grid;grid-template-columns:150px 1fr 62px;gap:8px;align-items:center;font-size:13px}
+.bar .trk{height:16px;background:var(--soft);border-radius:4px;overflow:hidden;position:relative}
+.bar .fill{height:100%;border-radius:4px;background:var(--muted);opacity:.55}
+.bar.best .fill{background:var(--core);opacity:1}
+.bar .num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.bar .ref{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ext)}
+.small{font-size:12.5px;color:var(--muted);margin-top:8px}
+table.t{border-collapse:collapse;width:100%;font-size:13px}
+table.t th,table.t td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+table.t td.n{text-align:right;font-variant-numeric:tabular-nums}
+/* explorer */
+.explorer{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.explorer .card{padding:14px 16px}
+.explorer h3{margin:0 0 8px;font:600 14px var(--mono)}
+.explorer .chip{margin-bottom:6px}
+.explorer .chip small{margin-left:auto;font:11px "Segoe UI",sans-serif;color:var(--muted);white-space:nowrap}
+.filterbar{display:flex;gap:10px;margin-bottom:14px}
+.filterbar input{flex:1;max-width:420px;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit}
+/* run steps */
+.runlist{counter-reset:r;list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.runlist li{display:flex;gap:10px;align-items:center;padding:8px 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px;font:13px var(--mono);cursor:pointer}
+.runlist li:hover{border-color:var(--accent)}
+.runlist li::before{counter-increment:r;content:counter(r);width:22px;height:22px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--soft);font:700 12px "Segoe UI",sans-serif}
+/* viewer drawer */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:40;display:none}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(1000px,96vw);background:var(--panel);z-index:50;display:flex;flex-direction:column;
+  transform:translateX(100%);transition:transform .2s ease;box-shadow:-8px 0 30px rgba(0,0,0,.2)}
+.open .drawer{transform:none}.open .scrim{display:block}
+.dv-head{padding:12px 18px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.dv-head .path{font:600 14px var(--mono);word-break:break-all}
+.dv-head .meta{font-size:12px;color:var(--muted)}
+.dv-head a.btn{font-size:13px;padding:5px 10px;border:1px solid var(--line);border-radius:7px;text-decoration:none;color:var(--ink)}
+.dv-head a.btn:hover{border-color:var(--accent)}
+.dv-lineage{padding:8px 18px;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted);display:flex;gap:16px;flex-wrap:wrap}
+.dv-lineage button{font:12px var(--mono);border:none;background:var(--soft);color:var(--accent);border-radius:5px;padding:2px 7px;cursor:pointer}
+.dv-body{flex:1;display:flex;min-height:0}
+.dv-outline{width:210px;flex:none;border-right:1px solid var(--line);overflow:auto;padding:10px 0;font:12.5px var(--mono)}
+.dv-outline div{padding:3px 14px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dv-outline div:hover{background:var(--soft)}
+.dv-outline .nested{padding-left:28px;color:var(--muted)}
+.dv-outline .ln{color:var(--muted);font-size:11px;margin-left:4px}
+.dv-content{flex:1;overflow:auto;position:relative}
+.codebox{display:flex;font:12.5px/20px var(--mono);position:relative;min-width:max-content}
+.codebox pre{margin:0;padding:10px 0;font:inherit}
+.gutter{color:var(--muted);text-align:right;padding:10px 10px 10px 14px !important;user-select:none;border-right:1px solid var(--line);background:var(--soft)}
+.codebox code{padding:0 16px !important;background:none !important;display:block}
+.hlband{position:absolute;left:0;right:0;height:20px;background:color-mix(in srgb,var(--accent) 18%,transparent);pointer-events:none;transition:top .2s}
+.md{padding:20px 28px;max-width:900px}
+.md table{border-collapse:collapse;font-size:13px;margin:10px 0}.md th,.md td{border:1px solid var(--line);padding:5px 8px}
+.md pre{background:var(--soft);padding:10px;border-radius:8px;overflow:auto}
+.md code{font-family:var(--mono);font-size:.9em}
+.csvwrap{padding:12px}
+.csvwrap table{border-collapse:collapse;font:12px var(--mono)}
+.csvwrap th{position:sticky;top:0;background:var(--soft);text-align:left}
+.csvwrap th,.csvwrap td{padding:4px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.note{margin:16px;padding:12px 14px;border-radius:8px;background:var(--warn-bg);color:var(--warn);font-size:14px}
+.imgview{padding:16px;text-align:center;background:#fff;min-height:100%}
+.imgview img{max-width:100%}
+@media (max-width:820px){
+  main{padding:16px}header.top{padding:10px 16px}
+  .dgrid,.io{grid-template-columns:1fr}.io .arrow{display:none}
+  .dv-outline{display:none}.bar{grid-template-columns:110px 1fr 54px}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Bản đồ dự án KPDL · Online Retail II</h1>
+  <nav class="tabs">
+    <a href="#bai-toan">1 · Bài toán</a><a href="#luong">2 · Luồng xử lý</a>
+    <a href="#ket-qua">3 · Kết quả</a><a href="#chay">4 · Cách chạy</a><a href="#file">5 · Tất cả file</a>
+  </nav>
+  <span class="spacer"></span>
+  <button class="ghost" id="themeBtn" title="Đổi giao diện sáng/tối">◐</button>
+</header>
+
+<main>
+<section id="bai-toan">
+  <h2>Bài toán trong 30 giây</h2>
+  <p class="lead">Từ ~1 triệu dòng hóa đơn của một cửa hàng bán lẻ trực tuyến (UK, 12/2009 – 12/2011), dự báo <b>lượng bán ngày mai của từng mã hàng</b>.
+  Kèm theo: phân cụm sản phẩm, luật đồng mua, phát hiện bất thường; mở rộng sang dự báo tuần, mô hình nhu cầu gián đoạn và mô phỏng chi phí tồn kho.</p>
+  <div class="kpis">
+    <div class="card kpi"><div class="v">1.067.371</div><div class="l">dòng giao dịch gốc</div></div>
+    <div class="card kpi"><div class="v">3.268</div><div class="l">mã hàng được dự báo</div></div>
+    <div class="card kpi"><div class="v">84,81%</div><div class="l">ô sản phẩm × ngày bán = 0 (dữ liệu rất thưa)</div></div>
+    <div class="card kpi"><div class="v">0,9005</div><div class="l">WAPE test ngày (mốc “luôn 0” = 1,0)</div></div>
+    <div class="card kpi"><div class="v">0,6387</div><div class="l">WAPE test tuần (TB 8 tuần = 0,7276)</div></div>
+  </div>
+  <div class="story">
+    <div class="card"><h3><span class="n">1</span>Hóa đơn → bảng đều</h3>
+      <p>Mỗi hóa đơn có nhiều dòng. Gom lại thành lưới <b>mã hàng × ngày</b>; ô nào không có giao dịch thì điền 0.</p>
+      <div class="skugrid" id="skugrid"></div>
+      <p class="small">■ có bán &nbsp; □ bán = 0 &nbsp; <span style="color:var(--ext)">▣ ngày t cần dự báo</span></p>
+    </div>
+    <div class="card"><h3><span class="n">2</span>Chỉ nhìn quá khứ</h3>
+      <p>Để dự báo ngày <b>t</b>, đặc trưng chỉ lấy dữ liệu đến hết <b>t−1</b>: Lag_7 = lượng bán ngày t−7, trung bình trượt 7 ngày = t−7…t−1. Đây là cách chống <i>rò rỉ dữ liệu</i>.</p>
+    </div>
+    <div class="card"><h3><span class="n">3</span>Chia theo thời gian</h3>
+      <div class="timeline">
+        <div style="flex:365;background:var(--core)">Train</div>
+        <div style="flex:90;background:var(--ext)">Val</div>
+        <div style="flex:284;background:var(--data)">Test</div>
+      </div>
+      <div class="tl-legend"><span>01/12/2009</span><span>01/12/2010</span><span>01/03/2011</span><span>09/12/2011</span></div>
+      <p class="small">Train để học · Validation để chọn mô hình/ngưỡng · Test chỉ để chấm điểm cuối.</p>
+    </div>
+    <div class="card"><h3><span class="n">4</span>Chấm bằng WAPE</h3>
+      <p>WAPE = Σ|sai số| / Σ lượng bán thật. Càng thấp càng tốt. Vì 82% ngày test bán = 0, mốc “luôn đoán 0” có WAPE = 1 — mô hình phải thắng được mốc này.</p>
+    </div>
+  </div>
+</section>
+
+<section id="luong">
+  <h2>Luồng xử lý</h2>
+  <p class="lead">Mỗi ô là một script Python. Số tròn = thứ tự chạy. <b>Click một ô</b> để xem nó làm gì, đọc file nào, ghi file nào; <b>click vào tên file</b> để mở ngay nội dung.</p>
+  <div class="card">
+    <div class="pipe-wrap"><div class="pipe" id="pipe"><svg class="edges" id="edges"></svg></div></div>
+    <div class="legend">
+      <span><i style="background:var(--data)"></i>Dữ liệu nguồn</span>
+      <span><i style="background:var(--core)"></i>Phạm vi chính</span>
+      <span><i style="background:var(--ext)"></i>Phần mở rộng</span>
+      <span>Module dùng chung: <a href="#" data-open="prediction_artifacts.py">prediction_artifacts.py</a> (kiểm tra dấu vân tay tệp dự báo)</span>
+    </div>
+  </div>
+  <div class="card detail" id="detail"></div>
+</section>
+
+<section id="ket-qua">
+  <h2>Kết quả chính</h2>
+  <p class="lead">Thanh màu xanh = mô hình được chọn. Vạch cam = mốc đối chứng cần vượt qua. Click “Xem báo cáo” để mở file JSON gốc.</p>
+  <div class="results" id="results"></div>
+</section>
+
+<section id="chay">
+  <h2>Cách chạy lại</h2>
+  <p class="lead">Chạy từ thư mục gốc với <code>uv</code> và Python 3.14. Thứ tự quan trọng: các bước sau kiểm tra rằng tệp dự báo khớp với tập chia hiện tại. Click từng dòng để mở script.</p>
+  <div class="card" style="padding:16px">
+    <p style="margin:0 0 10px;font:13px var(--mono)">uv sync --locked</p>
+    <ol class="runlist" id="runlist"></ol>
+    <p class="small">Cập nhật trang này sau khi chạy lại: <code>python build_project_map.py</code></p>
+  </div>
+</section>
+
+<section id="file">
+  <h2>Tất cả file</h2>
+  <p class="lead">Mỗi file kèm thông tin “sinh bởi / dùng bởi”. File có viền nét đứt là file trung gian lớn không lưu trong git.</p>
+  <div class="filterbar"><input id="filter" placeholder="Lọc theo tên file… (vd: weekly, .json, figures)"></div>
+  <div class="explorer" id="explorer"></div>
+</section>
+</main>
+
+<div id="viewer">
+  <div class="scrim" id="scrim"></div>
+  <aside class="drawer" aria-label="Xem file">
+    <div class="dv-head">
+      <div style="flex:1;min-width:200px"><div class="path" id="dvPath"></div><div class="meta" id="dvMeta"></div></div>
+      <a class="btn" id="dvVscode" href="#">Mở trong VS Code</a>
+      <a class="btn" id="dvRaw" href="#" target="_blank">Mở file gốc</a>
+      <button class="ghost" id="dvClose">✕ Đóng</button>
+    </div>
+    <div class="dv-lineage" id="dvLineage"></div>
+    <div class="dv-body"><div class="dv-outline" id="dvOutline"></div><div class="dv-content" id="dvContent"></div></div>
+  </aside>
+</div>
+
+<script type="application/json" id="data">__DATA__</script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent);
+const STEP = Object.fromEntries(D.steps.map(s => [s.id, s]));
+const NODES = [D.source, ...D.steps];
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmtSize = b => b == null ? '' : b > 1048576 ? (b/1048576).toFixed(1)+' MB' : b > 1024 ? (b/1024).toFixed(0)+' KB' : b+' B';
+
+/* ---------- theme ---------- */
+function applyHlTheme(){
+  const t = document.documentElement.dataset.theme;
+  const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  $('#hl-dark').disabled = !dark; $('#hl-light').disabled = dark;
+}
+try { const t = localStorage.getItem('kpdl-theme'); if (t) document.documentElement.dataset.theme = t; } catch(e){}
+applyHlTheme();
+$('#themeBtn').onclick = () => {
+  const cur = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  const next = cur === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem('kpdl-theme', next); } catch(e){}
+  applyHlTheme();
+};
+
+/* ---------- mini SKU grid ---------- */
+(function(){
+  const g = $('#skugrid'); const pattern = ['22423','85123A','10002','DCGSSBOY'];
+  const sales = [[3,0,5,2,0,4,6,1,0,3,5,2,4,0],[8,6,0,9,7,5,0,9,8,0,7,6,9,0],[0,0,2,0,0,0,0,4,0,0,0,1,0,0],[0,0,0,0,0,6,0,0,0,0,0,0,2,0]];
+  let h = '<div class="h"></div>'; for (let d=1; d<=14; d++) h += `<div class="h">${d===14?'t':d}</div>`;
+  pattern.forEach((c,i) => { h += `<div class="h" style="justify-content:start">${c}</div>`;
+    sales[i].forEach((v,d) => { h += d===13 ? '<div class="t">?</div>' : `<div class="${v?'s':''}">${v}</div>`; }); });
+  g.innerHTML = h;
+})();
+
+/* ---------- pipeline ---------- */
+const COL_TITLES = ['Nguồn','Làm sạch','Khám phá & đặc trưng','Mô hình','Mở rộng','Ra quyết định'];
+function buildPipe(){
+  const pipe = $('#pipe');
+  for (let c = 0; c < 6; c++){
+    const col = document.createElement('div'); col.className = 'pipe-col';
+    col.innerHTML = `<div class="col-title">${COL_TITLES[c]}</div>`;
+    NODES.filter(n => n.col === c).sort((a,b)=>a.order-b.order).forEach(n => {
+      const el = document.createElement('div');
+      el.className = 'node ' + n.group; el.id = 'n-' + n.id; el.tabIndex = 0;
+      el.innerHTML = (n.order ? `<span class="ord">${n.order}</span>` : '') +
+        `<div class="fn">${esc(n.file)}</div><div class="tt">${esc(n.title)}</div><div class="sh">${esc(n.short)}</div>`;
+      el.onclick = () => n.id === 'source' ? openFile(n.file) : selectStep(n.id);
+      el.onkeydown = e => { if (e.key === 'Enter') el.click(); };
+      el.onmouseenter = () => hot(n.id); el.onmouseleave = () => hot(currentStep);
+      col.appendChild(el);
+    });
+    pipe.appendChild(col);
+  }
+}
+function drawEdges(){
+  const svg = $('#edges'), box = $('#pipe').getBoundingClientRect();
+  let h = '<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>';
+  D.edges.forEach(([a,b]) => {
+    const A = $('#n-'+a).getBoundingClientRect(), B = $('#n-'+b).getBoundingClientRect();
+    const x1 = A.right - box.left, y1 = A.top + A.height/2 - box.top;
+    const x2 = B.left - box.left - 2, y2 = B.top + B.height/2 - box.top;
+    const dx = Math.max(30, (x2-x1)/2);
+    h += `<path data-a="${a}" data-b="${b}" d="M${x1},${y1} C${x1+dx},${y1} ${x2-dx},${y2} ${x2},${y2}"/>`;
+  });
+  svg.innerHTML = h;
+  hot(currentStep);
+}
+function hot(id){
+  document.querySelectorAll('#edges path').forEach(p => p.classList.toggle('hot', !!id && (p.dataset.a === id || p.dataset.b === id)));
+}
+let currentStep = null;
+
+function chip(path){
+  const f = D.files[path] || {path, ext: path.split('.').pop(), exists:false};
+  return `<button class="chip ${f.exists?'':'missing'}" data-open="${esc(path)}"><span class="ic ${f.ext}">${f.ext==='parquet'?'pq':f.ext}</span>${esc(path)}</button>`;
+}
+function selectStep(id){
+  currentStep = id; const s = STEP[id];
+  document.querySelectorAll('.node').forEach(n => n.classList.toggle('sel', n.id === 'n-'+id));
+  hot(id);
+  const prev = D.edges.filter(e => e[1]===id).map(e => e[0]), next = D.edges.filter(e => e[0]===id).map(e => e[1]);
+  const link = i => i === 'source' ? 'Dữ liệu gốc' : `<a href="#" data-step="${i}">${esc(STEP[i].file)}</a>`;
+  $('#detail').innerHTML = `
+    <div class="detail-head">
+      <div style="flex:1;min-width:260px">
+        <span class="badge ${s.group}">Bước ${s.order} · ${s.group==='core'?'Phạm vi chính':'Mở rộng'}</span>
+        <h3 style="margin-top:6px">${esc(s.title)}</h3>
+        <p style="margin:4px 0 0">${s.purpose}</p>
+        <p class="small">Trước: ${prev.map(link).join(', ') || '—'} &nbsp;·&nbsp; Sau: ${next.map(link).join(', ') || '— (bước cuối)'}</p>
+      </div>
+      <button class="chip" data-open="${s.file}" style="flex:none"><span class="ic py">py</span>Mở code ${esc(s.file)}</button>
+    </div>
+    <div class="dgrid">
+      <div><h4>Làm gì</h4><ul>${s.how.map(x=>`<li>${x}</li>`).join('')}</ul>
+        <h4 style="margin-top:14px">Nhảy tới hàm trong code</h4>
+        <div class="anchors">${s.anchors.map(a=>`<button data-open="${s.file}" data-fn="${a}">${a}()</button>`).join('')}</div>
+      </div>
+      <div><h4>Số liệu chính</h4><div class="metrics">${s.metrics.map(([l,v])=>`<div class="metric"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('')}</div></div>
+    </div>
+    <div class="io">
+      <div><h4 style="margin:0 0 8px;font-size:13px;color:var(--muted)">ĐỌC VÀO</h4><div class="chips">${s.inputs.map(chip).join('')}</div></div>
+      <div class="arrow">→</div>
+      <div><h4 style="margin:0 0 8px;font-size:13px;color:var(--muted)">GHI RA</h4><div class="chips">${s.outputs.map(chip).join('')}</div></div>
+    </div>
+    ${s.figures.length ? `<div class="thumbs">${s.figures.map(f=>`<div class="thumb" data-open="${f}"><img loading="lazy" src="${f}" alt=""><span>${esc(f.split('/').pop())}</span></div>`).join('')}</div>` : ''}`;
+}
+
+/* ---------- results ---------- */
+function barChart(rows, refVal, digits=4){
+  const max = Math.max(...rows.map(r=>r[1]), refVal || 0) * 1.05;
+  return `<div class="bars">${rows.map(([n,v,best]) => `
+    <div class="bar ${best?'best':''}"><span>${n}</span>
+      <div class="trk"><div class="fill" style="width:${v/max*100}%"></div>${refVal?`<div class="ref" style="left:${refVal/max*100}%"></div>`:''}</div>
+      <span class="num">${v.toFixed(digits).replace('.',',')}</span></div>`).join('')}</div>`;
+}
+function buildResults(){
+  const R = [
+    {t:'Dự báo ngày · WAPE test', f:'reports/modeling_report.json', img:'reports/figures/demand_forecast_test.png',
+     body: barChart([['TwoStageDemand',0.9005,1],['Luôn dự báo 0',1.0],['Lag-1',1.4543]],1.0) +
+     '<p class="small">Mô hình giảm sai số tuyệt đối ~10% so với mốc “luôn 0”. Dự báo dương trên 24,65% dòng test thực sự có bán → độ bao phủ còn hạn chế. RMSE 25,27 · R² 0,101.</p>'},
+    {t:'Chọn mô hình ngày · MAE validation', f:'reports/modeling_report.json',
+     body: barChart([['TwoStageDemand',2.87232,1],['HistGradientBoosting',3.06125],['LinearRegression',5.59472],['XGBoost',5.6266],['RandomForest',6.06941]],0,3) +
+     '<p class="small">Chọn theo MAE trên validation; test chỉ dùng để chấm phương án đã chọn.</p>'},
+    {t:'Dự báo tuần · WAPE test', f:'reports/weekly_modeling_report.json', img:'reports/figures/weekly_model_comparison.png',
+     body: barChart([['TwoStageWeekly',0.6387,1],['HistGB_L1',0.6397],['TB 8 tuần',0.7276],['Lag-1W',0.8563]],0.7276) +
+     '<p class="small">Không so trực tiếp WAPE ngày với tuần — khác đơn vị và thời điểm ra quyết định.</p>'},
+    {t:'Nhu cầu gián đoạn · WAPE test', f:'reports/intermittent_models_report.json', img:'reports/figures/intermittent_models_comparison.png',
+     body: barChart([['TSB',1.25794,1],['Croston',1.54387],['SBA',1.61232]],1.0) +
+     '<p class="small">Vạch cam = mốc “luôn 0” (1,0). Cả 3 mô hình cổ điển đều kém mốc này và kém TwoStageDemand.</p>'},
+    {t:'K-Means · chọn số cụm', f:'reports/clustering_report.json', img:'reports/figures/cluster_selection.png',
+     body: barChart([['k=2',0.6224],['k=3 (chọn)',0.5468,1],['k=4',0.554],['k=5',0.5327],['k=6',0.5408],['k=7',0.4348],['k=8',0.4549]],0) +
+     '<p class="small">Silhouette theo k. Chọn k=3 để mô tả 3 nhóm nhu cầu (2.545 / 676 / 47 mã), có báo đánh đổi với k=2.</p>'},
+    {t:'Mô phỏng tồn kho · phương án rẻ nhất', f:'reports/inventory_cost_report.json', img:'reports/figures/inventory_cost_scenarios.png',
+     body: `<table class="t"><tr><th>Kịch bản</th><th>Phương án</th><th style="text-align:right">Chi phí</th><th style="text-align:right">Fill rate</th></tr>
+      <tr><td>Balanced</td><td>Hurdle_Newsvendor_Opt</td><td class="n">3.001.640</td><td class="n">17,74%</td></tr>
+      <tr><td>Retail Standard</td><td>Hurdle_Newsvendor_Opt</td><td class="n">7.574.238</td><td class="n">37,26%</td></tr>
+      <tr><td>Premium</td><td>Quantile_0.90</td><td class="n">16.454.456</td><td class="n">61,53%</td></tr>
+      <tr><td>High Holding Cost</td><td>Hurdle_Newsvendor_Opt</td><td class="n">3.169.697</td><td class="n">10,09%</td></tr></table>
+      <p class="small">Chi phí thiếu/thừa là giả định theo kịch bản — không phải chi phí thực.</p>`},
+    {t:'Apriori · luật ví dụ 22746 → 22745', f:'reports/association_rules.csv', img:'reports/figures/association_rules_support_lift.png',
+     body: `<table class="t"><tr><th>Đại lượng</th><th>Công thức</th><th style="text-align:right">Giá trị</th></tr>
+      <tr><td>Support</td><td>461 / 39.516</td><td class="n">1,17%</td></tr>
+      <tr><td>Confidence</td><td>461 / 564</td><td class="n">81,74%</td></tr>
+      <tr><td>Lift</td><td>0,8174 / (703 / 39.516)</td><td class="n">45,95</td></tr></table>
+      <p class="small">Bộ phòng khách → bộ phòng ngủ Poppy’s Playhouse. Đảo chiều: confidence = 461/703 = 65,58%, support và lift giữ nguyên.</p>`},
+    {t:'Bất thường cấp ngày', f:'reports/anomaly_report.json', img:'reports/figures/daily_quantity_anomalies.png',
+     body: `<div class="metrics"><div class="metric"><div class="v">30</div><div class="l">cờ lượng bán</div></div>
+      <div class="metric"><div class="v">29</div><div class="l">cờ doanh thu</div></div>
+      <div class="metric"><div class="v">3,15×</div><div class="l">ngày 09/12/2011 so với trung vị</div></div></div>
+      <p class="small">Ngày 09/12/2011: 93.950 đơn vị vs trung vị 29.826. Một dòng mã 23843 chiếm 80.995 đơn vị (~86%). Cờ dùng để truy vết, không tự động loại.</p>`},
+  ];
+  $('#results').innerHTML = R.map(r => `<div class="card"><h3>${r.t}<a data-open="${r.f}">Xem báo cáo ↗</a></h3>${r.body}
+    ${r.img ? `<div class="thumbs" style="grid-template-columns:1fr"><div class="thumb" data-open="${r.img}"><img loading="lazy" src="${r.img}" alt=""><span>${r.img.split('/').pop()}</span></div></div>`:''}</div>`).join('');
+}
+
+/* ---------- run list & explorer ---------- */
+function buildRun(){
+  $('#runlist').innerHTML = [...D.steps].sort((a,b)=>a.order-b.order)
+    .map(s => `<li data-open="${s.file}">uv run --locked python ${s.file}<span style="margin-left:auto;font:12px 'Segoe UI';color:var(--muted)">${esc(s.title)}</span></li>`).join('');
+}
+function buildExplorer(q=''){
+  const groups = {};
+  Object.values(D.files).forEach(f => {
+    if (q && !f.path.toLowerCase().includes(q.toLowerCase())) return;
+    const dir = f.path.includes('/') ? f.path.slice(0, f.path.lastIndexOf('/')) : '(thư mục gốc)';
+    (groups[dir] ||= []).push(f);
+  });
+  const order = Object.keys(groups).sort((a,b) => a.startsWith('(') ? -1 : b.startsWith('(') ? 1 : a.localeCompare(b));
+  $('#explorer').innerHTML = order.map(d => `<div class="card"><h3>📁 ${esc(d)}</h3>${groups[d].map(f => {
+      const by = (f.producedBy||[]).map(s=>STEP[s].file).join(', ');
+      return `<button class="chip ${f.exists?'':'missing'}" data-open="${esc(f.path)}" title="${by?'Sinh bởi '+by:''}"><span class="ic ${f.ext}">${f.ext==='parquet'?'pq':f.ext}</span>${esc(f.path.split('/').pop())}<small>${f.exists?fmtSize(f.size):'chưa sinh'}</small></button>`;
+    }).join('')}</div>`).join('') || '<p class="small">Không có file nào khớp.</p>';
+}
+$('#filter').oninput = e => buildExplorer(e.target.value);
+
+/* ---------- viewer ---------- */
+let lastFocus = null;
+function openFile(path, fn){
+  const f = D.files[path]; if (!f) return;
+  lastFocus = document.activeElement;
+  $('#dvPath').textContent = path;
+  const meta = [f.exists ? fmtSize(f.size) : 'chưa có trên máy'];
+  if (f.kind === 'csv') meta.push(`${f.total_rows.toLocaleString('vi-VN')} dòng · hiển thị ${f.rows.length} dòng đầu`);
+  if (f.kind === 'json' && f.truncated) meta.push(`hiển thị ${f.content.split('\n').length}/${f.total_lines} dòng`);
+  $('#dvMeta').textContent = meta.join(' · ');
+  const abs = D.root + '/' + path;
+  $('#dvVscode').href = 'vscode://file/' + abs + (fn ? ':' + (f.outline||[]).find(o=>o.name===fn)?.line : '');
+  $('#dvRaw').href = path;
+  const prod = (f.producedBy||[]).map(s=>`<button data-step="${s}">${STEP[s].file}</button>`).join(' ');
+  const used = (f.usedBy||[]).map(s=>`<button data-step="${s}">${STEP[s].file}</button>`).join(' ');
+  const stepOf = D.steps.find(s => s.file === path);
+  $('#dvLineage').innerHTML = (prod ? `<span>Sinh bởi: ${prod}</span>` : '') + (used ? `<span>Được dùng bởi: ${used}</span>` : '')
+    + (stepOf ? `<span>Bước ${stepOf.order}: ${esc(stepOf.title)} <button data-step="${stepOf.id}">xem trên sơ đồ</button></span>` : '');
+  $('#dvLineage').style.display = $('#dvLineage').innerHTML ? '' : 'none';
+  const out = $('#dvContent'), ol = $('#dvOutline');
+  ol.style.display = 'none'; ol.innerHTML = ''; out.scrollTop = 0; out.scrollLeft = 0;
+  let html = f.note ? `<div class="note">${esc(f.note)}</div>` : '';
+  if (f.kind === 'code' || f.kind === 'json' || f.kind === 'text'){
+    const lang = f.kind === 'code' ? 'python' : f.kind === 'json' ? 'json' : 'ini';
+    const n = f.content.split('\n').length;
+    let code = esc(f.content);
+    try { if (window.hljs) code = hljs.highlight(f.content, {language: lang}).value; } catch(e){}
+    html += `<div class="codebox"><pre class="gutter">${Array.from({length:n},(_, i)=>i+1).join('\n')}</pre><pre><code class="hljs">${code}</code></pre><div class="hlband" id="hlband" style="display:none"></div></div>`;
+    if (f.truncated) html += `<div class="note">File dài — chỉ hiển thị phần đầu. Bấm “Mở trong VS Code” để xem đầy đủ.</div>`;
+    if (f.outline && f.outline.length){
+      ol.style.display = '';
+      ol.innerHTML = '<div style="font:600 11px Segoe UI;color:var(--muted);cursor:default">HÀM / LỚP</div>' +
+        f.outline.map(o => `<div class="${o.nested?'nested':''}" data-line="${o.line}">${o.kind==='class'?'◆':'ƒ'} ${o.name}<span class="ln">:${o.line}</span></div>`).join('');
+    }
+  } else if (f.kind === 'markdown'){
+    html += `<div class="md">${window.marked ? marked.parse(f.content) : '<pre>'+esc(f.content)+'</pre>'}</div>`;
+  } else if (f.kind === 'csv'){
+    html += `<div class="csvwrap"><table><thead><tr>${f.header.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${
+      f.rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  } else if (f.kind === 'image'){
+    html += `<div class="imgview"><img src="${esc(path)}" alt="${esc(path)}"></div>`;
+  }
+  out.innerHTML = html;
+  document.body.classList.add('open');
+  $('#dvClose').focus();
+  if (fn){ const o = (f.outline||[]).find(o => o.name === fn); if (o) setTimeout(() => gotoLine(o.line), 230); }
+}
+function gotoLine(line){
+  const band = $('#hlband'); if (!band) return;
+  const top = 10 + (line-1)*20;
+  band.style.display = ''; band.style.top = top + 'px';
+  $('#dvContent').scrollTop = Math.max(0, top - 80);
+  const f = D.files[$('#dvPath').textContent];
+  $('#dvVscode').href = 'vscode://file/' + D.root + '/' + f.path + ':' + line;
+}
+function closeViewer(){ document.body.classList.remove('open'); if (lastFocus) lastFocus.focus(); }
+$('#dvClose').onclick = closeViewer; $('#scrim').onclick = closeViewer;
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeViewer(); });
+$('#dvOutline').onclick = e => { const d = e.target.closest('[data-line]'); if (d) gotoLine(+d.dataset.line); };
+
+/* global click delegation */
+document.addEventListener('click', e => {
+  const st = e.target.closest('[data-step]');
+  if (st){ e.preventDefault(); closeViewer(); selectStep(st.dataset.step); $('#luong').scrollIntoView({behavior:'smooth'}); return; }
+  const op = e.target.closest('[data-open]');
+  if (op){ e.preventDefault(); openFile(op.dataset.open, op.dataset.fn); return; }
+  const a = e.target.closest('.md a[href]');
+  if (a){ const h = decodeURIComponent(a.getAttribute('href')); if (D.files[h]){ e.preventDefault(); openFile(h); } }
+});
+
+buildPipe(); buildResults(); buildRun(); buildExplorer();
+selectStep('preprocess');
+requestAnimationFrame(drawEdges);
+const deep = decodeURIComponent(location.hash).match(/^#open=([^:]+)(?::(\w+))?$/);
+if (deep && D.files[deep[1]]) openFile(deep[1], deep[2]);
+addEventListener('resize', drawEdges);
+addEventListener('load', drawEdges);
+</script>
+</body>
+</html>
+"""
+
+if __name__ == "__main__":
+    main()
