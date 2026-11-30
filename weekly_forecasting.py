@@ -73,9 +73,9 @@ def main():
     DATA_MODEL.mkdir(exist_ok=True, parents=True)
 
     daily_prediction_path = PRED_DIR / "test_predictions.parquet"
-    daily_reference = None
+    daily_predictions = None
     if daily_prediction_path.exists():
-        daily_reference, daily_report = read_aligned_predictions(
+        daily_predictions = read_aligned_predictions(
             daily_prediction_path, REPORT_DIR / "modeling_report.json", DATA_MODEL,
             pd.read_parquet(DATA_MODEL / "test.parquet", columns=KEYS + ["DailyDemand"]),
             "PredictedDemand", "modeling.py",
@@ -268,7 +268,8 @@ def main():
     best_model_name = min(candidate_models, key=lambda m: results[m]["val"]["WAPE"])
 
     daily_model = None
-    if daily_reference is not None:
+    if daily_predictions is not None:
+        daily_reference, daily_report = daily_predictions
         daily_model = daily_report["selected_model"]
         daily_reference["WeekStart"] = daily_reference["Date"] - pd.to_timedelta(
             daily_reference["Date"].dt.dayofweek, unit="D"
