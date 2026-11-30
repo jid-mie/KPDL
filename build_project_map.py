@@ -15,6 +15,8 @@ import json
 import re
 from pathlib import Path
 
+from project_map_docs import build_docs
+
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "project_map.html"
 CSV_PREVIEW_ROWS = 120
@@ -309,10 +311,14 @@ def collect() -> dict:
         paths.update([step["file"], *step["inputs"], *step["outputs"], *step["figures"]])
     for p in ROOT.rglob("*"):
         if p.is_file() and not any(part.startswith(".") or part == "__pycache__" for part in p.relative_to(ROOT).parts):
-            if p.name in {"uv.lock", OUT.name}:
+            if p.name in {"uv.lock", OUT.name} or p.suffix == ".pyc":
                 continue
             paths.add(rel(p))
+    docs = build_docs()
+    paths.update(docs)
     files = {path: load_file(path) for path in sorted(paths)}
+    for path, doc in docs.items():
+        files[path]["doc"] = doc
     # Dòng dõi: file nào do bước nào sinh ra / được bước nào đọc
     for step in STEPS:
         for o in step["outputs"] + step["figures"]:
@@ -516,6 +522,59 @@ table.t td.n{text-align:right;font-variant-numeric:tabular-nums}
 .csvwrap th,.csvwrap td{padding:4px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
 .note{margin:16px;padding:12px 14px;border-radius:8px;background:var(--warn-bg);color:var(--warn);font-size:14px}
 .imgview{padding:16px;text-align:center;background:#fff;min-height:100%}
+.dv-tabs{display:flex;gap:2px;padding:0 18px;border-bottom:1px solid var(--line)}
+.dv-tabs button{border:none;background:none;color:var(--muted);font:600 13.5px "Segoe UI",sans-serif;padding:9px 14px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.dv-tabs button.on{color:var(--accent);border-bottom-color:var(--accent)}
+#dvBack{display:none}
+.doc{padding:18px 26px 40px;max-width:980px}
+.doc h4{margin:22px 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.doc .what{font-size:15.5px;margin:0;padding:12px 14px;background:var(--core-bg);border-radius:10px}
+.flow{list-style:none;margin:0;padding:0;counter-reset:f}
+.flow>li{position:relative;padding:0 0 16px 38px;counter-increment:f}
+.flow>li::before{content:counter(f);position:absolute;left:0;top:0;width:24px;height:24px;border-radius:50%;background:var(--core);color:#fff;font:700 12px/24px "Segoe UI";text-align:center}
+.flow>li::after{content:"";position:absolute;left:11px;top:26px;bottom:2px;width:2px;background:var(--line)}
+.flow>li:last-child::after{display:none}
+.excerpt{margin-top:7px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.excerpt .eh{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 10px;background:var(--soft);font:12px var(--mono);color:var(--muted)}
+.excerpt .eh button{border:none;background:none;color:var(--accent);cursor:pointer;font:600 12px "Segoe UI";white-space:nowrap}
+.excerpt .codebox{font-size:12px;line-height:18px}
+.excerpt .codebox pre{padding:6px 0}
+.excerpt .gutter{padding:6px 8px 6px 10px !important}
+.excerpt-scroll{overflow:auto;max-height:236px}
+table.cols{border-collapse:collapse;width:100%;font-size:13.5px}
+table.cols td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+table.cols td:first-child{font:12.5px var(--mono);color:var(--core);width:34%}
+.calc{background:var(--soft);border-left:3px solid var(--ext);border-radius:6px;padding:10px 14px;margin:10px 0;font-size:14px;display:grid;gap:5px}
+.flag{background:var(--ext-bg);color:var(--ext);padding:0 5px;border-radius:4px;font-weight:600}
+.toks{display:flex;flex-wrap:wrap;gap:4px;font:12px var(--mono)}
+.tok{padding:2px 6px;border-radius:4px;background:var(--soft)}
+.tok.mid{background:var(--core);color:#fff}
+svg.mini{width:100%;height:auto;display:block;margin:6px 0}
+svg.mini .b{fill:var(--muted);opacity:.35}
+svg.mini .hb{fill:var(--ext)}
+svg.mini .ax{font:10px "Segoe UI";fill:var(--muted)}
+svg.mini line.med{stroke:var(--core);stroke-width:1.5;stroke-dasharray:4 3}
+svg.mini line.thr{stroke:var(--ext);stroke-width:1.5;stroke-dasharray:4 3}
+svg.mini .lbl{font:600 11px "Segoe UI"}
+svg.mini text.med{fill:var(--core)} svg.mini text.thr{fill:var(--ext)}
+svg.mini polyline{fill:none;stroke-width:1.6}
+svg.mini .s0{stroke:#8a63d2} svg.mini .s1{stroke:var(--core)} svg.mini .s2{stroke:var(--ext)}
+.mini-leg{display:flex;gap:14px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.mini-leg i{display:inline-block;width:14px;height:3px;margin-right:5px;vertical-align:3px}
+.mini-leg i.b{height:10px;background:var(--muted);opacity:.35;vertical-align:-1px}
+.mini-leg i.s0{background:#8a63d2}.mini-leg i.s1{background:var(--core)}.mini-leg i.s2{background:var(--ext)}
+.wf,.wfhead{display:grid;grid-template-columns:230px 1fr 80px 90px;gap:8px;align-items:center;font-size:13px;margin-bottom:4px}
+.wfhead{color:var(--muted);font-size:12px}
+.wf>span:first-child{font:12px var(--mono)}
+.wf .trk{height:14px;background:var(--soft);border-radius:3px;position:relative;overflow:hidden}
+.wf .fill{height:100%;background:var(--core);opacity:.55}
+.wf .cut{position:absolute;top:0;bottom:0;background:var(--ext);min-width:2px}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+.doc table.t{margin:8px 0}
+.doc ul.read{margin:0;padding-left:20px}
+.chip .dt{margin-left:auto;font:600 10px "Segoe UI";color:var(--core);background:var(--core-bg);padding:2px 6px;border-radius:4px;white-space:nowrap}
+.explorer .chip .dt{margin-left:auto}.explorer .chip .dt+small{margin-left:6px}
+@media (max-width:820px){.wf,.wfhead{grid-template-columns:1fr 60px 70px}.wf .trk,.wfhead span:nth-child(2){display:none}.doc{padding:14px}}
 .imgview img{max-width:100%}
 @media (max-width:820px){
   main{padding:16px}header.top{padding:10px 16px}
@@ -573,7 +632,7 @@ table.t td.n{text-align:right;font-variant-numeric:tabular-nums}
 
 <section id="luong">
   <h2>Luồng xử lý</h2>
-  <p class="lead">Mỗi ô là một script Python. Số tròn = thứ tự chạy. <b>Click một ô</b> để xem nó làm gì, đọc file nào, ghi file nào; <b>click vào tên file</b> để mở ngay nội dung.</p>
+  <p class="lead">Mỗi ô là một script Python. Số tròn = thứ tự chạy. <b>Click một ô</b> để xem nó làm gì, đọc file nào, ghi file nào; <b>click vào tên file</b> để xem file đó được tạo ra thế nào và nội dung bên trong.</p>
   <div class="card">
     <div class="pipe-wrap"><div class="pipe" id="pipe"><svg class="edges" id="edges"></svg></div></div>
     <div class="legend">
@@ -604,7 +663,7 @@ table.t td.n{text-align:right;font-variant-numeric:tabular-nums}
 
 <section id="file">
   <h2>Tất cả file</h2>
-  <p class="lead">Mỗi file kèm thông tin “sinh bởi / dùng bởi”. File có viền nét đứt là file trung gian lớn không lưu trong git.</p>
+  <p class="lead">Mỗi file kèm thông tin “sinh bởi / dùng bởi”. Nhãn <b style="color:var(--core)">giải thích</b> = có trang giải thích quy trình tạo ra file, ý nghĩa cột và ví dụ tính tay. File viền nét đứt là file trung gian lớn không lưu trong git.</p>
   <div class="filterbar"><input id="filter" placeholder="Lọc theo tên file… (vd: weekly, .json, figures)"></div>
   <div class="explorer" id="explorer"></div>
 </section>
@@ -615,11 +674,13 @@ table.t td.n{text-align:right;font-variant-numeric:tabular-nums}
   <aside class="drawer" aria-label="Xem file">
     <div class="dv-head">
       <div style="flex:1;min-width:200px"><div class="path" id="dvPath"></div><div class="meta" id="dvMeta"></div></div>
+      <button class="ghost" id="dvBack">← Quay lại</button>
       <a class="btn" id="dvVscode" href="#">Mở trong VS Code</a>
       <a class="btn" id="dvRaw" href="#" target="_blank">Mở file gốc</a>
       <button class="ghost" id="dvClose">✕ Đóng</button>
     </div>
     <div class="dv-lineage" id="dvLineage"></div>
+    <div class="dv-tabs" id="dvTabs"></div>
     <div class="dv-body"><div class="dv-outline" id="dvOutline"></div><div class="dv-content" id="dvContent"></div></div>
   </aside>
 </div>
@@ -699,7 +760,7 @@ let currentStep = null;
 
 function chip(path){
   const f = D.files[path] || {path, ext: path.split('.').pop(), exists:false};
-  return `<button class="chip ${f.exists?'':'missing'}" data-open="${esc(path)}"><span class="ic ${f.ext}">${f.ext==='parquet'?'pq':f.ext}</span>${esc(path)}</button>`;
+  return `<button class="chip ${f.exists?'':'missing'}" data-open="${esc(path)}"><span class="ic ${f.ext}">${f.ext==='parquet'?'pq':f.ext}</span>${esc(path)}${f.doc?'<span class="dt">giải thích</span>':''}</button>`;
 }
 function selectStep(id){
   currentStep = id; const s = STEP[id];
@@ -795,77 +856,113 @@ function buildExplorer(q=''){
   const order = Object.keys(groups).sort((a,b) => a.startsWith('(') ? -1 : b.startsWith('(') ? 1 : a.localeCompare(b));
   $('#explorer').innerHTML = order.map(d => `<div class="card"><h3>📁 ${esc(d)}</h3>${groups[d].map(f => {
       const by = (f.producedBy||[]).map(s=>STEP[s].file).join(', ');
-      return `<button class="chip ${f.exists?'':'missing'}" data-open="${esc(f.path)}" title="${by?'Sinh bởi '+by:''}"><span class="ic ${f.ext}">${f.ext==='parquet'?'pq':f.ext}</span>${esc(f.path.split('/').pop())}<small>${f.exists?fmtSize(f.size):'chưa sinh'}</small></button>`;
+      return `<button class="chip ${f.exists?'':'missing'}" data-open="${esc(f.path)}" title="${by?'Sinh bởi '+by:''}"><span class="ic ${f.ext}">${f.ext==='parquet'?'pq':f.ext}</span>${esc(f.path.split('/').pop())}${f.doc?'<span class="dt">giải thích</span>':''}<small>${f.exists?fmtSize(f.size):'chưa sinh'}</small></button>`;
     }).join('')}</div>`).join('') || '<p class="small">Không có file nào khớp.</p>';
 }
 $('#filter').oninput = e => buildExplorer(e.target.value);
 
 /* ---------- viewer ---------- */
-let lastFocus = null;
-function openFile(path, fn){
-  const f = D.files[path]; if (!f) return;
-  lastFocus = document.activeElement;
-  $('#dvPath').textContent = path;
-  const meta = [f.exists ? fmtSize(f.size) : 'chưa có trên máy'];
-  if (f.kind === 'csv') meta.push(`${f.total_rows.toLocaleString('vi-VN')} dòng · hiển thị ${f.rows.length} dòng đầu`);
-  if (f.kind === 'json' && f.truncated) meta.push(`hiển thị ${f.content.split('\n').length}/${f.total_lines} dòng`);
-  $('#dvMeta').textContent = meta.join(' · ');
-  const abs = D.root + '/' + path;
-  $('#dvVscode').href = 'vscode://file/' + abs + (fn ? ':' + (f.outline||[]).find(o=>o.name===fn)?.line : '');
-  $('#dvRaw').href = path;
-  const prod = (f.producedBy||[]).map(s=>`<button data-step="${s}">${STEP[s].file}</button>`).join(' ');
-  const used = (f.usedBy||[]).map(s=>`<button data-step="${s}">${STEP[s].file}</button>`).join(' ');
-  const stepOf = D.steps.find(s => s.file === path);
-  $('#dvLineage').innerHTML = (prod ? `<span>Sinh bởi: ${prod}</span>` : '') + (used ? `<span>Được dùng bởi: ${used}</span>` : '')
-    + (stepOf ? `<span>Bước ${stepOf.order}: ${esc(stepOf.title)} <button data-step="${stepOf.id}">xem trên sơ đồ</button></span>` : '');
-  $('#dvLineage').style.display = $('#dvLineage').innerHTML ? '' : 'none';
-  const out = $('#dvContent'), ol = $('#dvOutline');
-  ol.style.display = 'none'; ol.innerHTML = ''; out.scrollTop = 0; out.scrollLeft = 0;
+let lastFocus = null, viewStack = [], cur = null;
+function hl(src, lang){ try { if (window.hljs) return hljs.highlight(src, {language: lang}).value; } catch(e){} return esc(src); }
+function codeBox(src, lang, start=1, band=false){
+  const n = src.split('\n').length;
+  return `<div class="codebox"><pre class="gutter">${Array.from({length:n},(_, i)=>i+start).join('\n')}</pre><pre><code class="hljs">${hl(src, lang)}</code></pre>${band?'<div class="hlband" id="hlband" style="display:none"></div>':''}</div>`;
+}
+function renderDoc(f){
+  const d = f.doc; let h = `<div class="doc"><p class="what">${d.what}</p>`;
+  if (d.steps && d.steps.length){
+    h += `<h4>${d.steps.length > 1 ? 'Quy trình tạo ra file này' : 'Được tạo ở đâu'}</h4><ol class="flow">` + d.steps.map(st => {
+      let x = `<li><div>${st.t}</div>`;
+      if (st.code){
+        const c = st.code, end = c.start + c.n - 1;
+        x += `<div class="excerpt"><div class="eh"><span>${esc(c.file)} · dòng ${c.start}${c.n>1?'–'+end:''}</span>
+          <button data-open="${esc(c.file)}" data-line="${c.start}" data-n="${c.n}">xem trong file đầy đủ →</button></div>
+          <div class="excerpt-scroll">${codeBox(c.src, 'python', c.start)}</div></div>`;
+      }
+      return x + '</li>';
+    }).join('') + '</ol>';
+  }
+  if (d.columns) h += `<h4>Ý nghĩa từng cột / khóa</h4><table class="cols">${d.columns.map(([c,m])=>`<tr><td>${c}</td><td>${m}</td></tr>`).join('')}</table>`;
+  if (d.example) h += `<h4>Ví dụ tính tay từ dữ liệu thật</h4>${d.example}`;
+  if (d.read) h += `<h4>Lưu ý khi đọc</h4><ul class="read">${d.read.map(r=>`<li>${r}</li>`).join('')}</ul>`;
+  if (!D.files[f.path].exists) h += `<div class="note" style="margin:16px 0 0">${esc(f.note || '')}</div>`;
+  return h + '</div>';
+}
+function renderRaw(f){
   let html = f.note ? `<div class="note">${esc(f.note)}</div>` : '';
   if (f.kind === 'code' || f.kind === 'json' || f.kind === 'text'){
-    const lang = f.kind === 'code' ? 'python' : f.kind === 'json' ? 'json' : 'ini';
-    const n = f.content.split('\n').length;
-    let code = esc(f.content);
-    try { if (window.hljs) code = hljs.highlight(f.content, {language: lang}).value; } catch(e){}
-    html += `<div class="codebox"><pre class="gutter">${Array.from({length:n},(_, i)=>i+1).join('\n')}</pre><pre><code class="hljs">${code}</code></pre><div class="hlband" id="hlband" style="display:none"></div></div>`;
+    html += codeBox(f.content, f.kind === 'code' ? 'python' : f.kind === 'json' ? 'json' : 'ini', 1, true);
     if (f.truncated) html += `<div class="note">File dài — chỉ hiển thị phần đầu. Bấm “Mở trong VS Code” để xem đầy đủ.</div>`;
-    if (f.outline && f.outline.length){
-      ol.style.display = '';
-      ol.innerHTML = '<div style="font:600 11px Segoe UI;color:var(--muted);cursor:default">HÀM / LỚP</div>' +
-        f.outline.map(o => `<div class="${o.nested?'nested':''}" data-line="${o.line}">${o.kind==='class'?'◆':'ƒ'} ${o.name}<span class="ln">:${o.line}</span></div>`).join('');
-    }
   } else if (f.kind === 'markdown'){
     html += `<div class="md">${window.marked ? marked.parse(f.content) : '<pre>'+esc(f.content)+'</pre>'}</div>`;
   } else if (f.kind === 'csv'){
     html += `<div class="csvwrap"><table><thead><tr>${f.header.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${
       f.rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   } else if (f.kind === 'image'){
-    html += `<div class="imgview"><img src="${esc(path)}" alt="${esc(path)}"></div>`;
+    html += `<div class="imgview"><img src="${esc(f.path)}" alt="${esc(f.path)}"></div>`;
+  } else if (!f.note){
+    html += `<div class="note">Không xem trước được loại file này.</div>`;
   }
-  out.innerHTML = html;
-  document.body.classList.add('open');
-  $('#dvClose').focus();
-  if (fn){ const o = (f.outline||[]).find(o => o.name === fn); if (o) setTimeout(() => gotoLine(o.line), 230); }
+  return html;
 }
-function gotoLine(line){
+function show(state, push){
+  const f = D.files[state.path]; if (!f) return;
+  if (push && cur) viewStack.push(cur);
+  cur = state;
+  const tab = state.tab || (f.doc && !state.line && !state.fn ? 'doc' : 'raw');
+  cur.tab = tab;
+  $('#dvBack').style.display = viewStack.length ? '' : 'none';
+  $('#dvPath').textContent = f.path;
+  const meta = [f.exists ? fmtSize(f.size) : 'chưa có trên máy'];
+  if (f.kind === 'csv') meta.push(`${f.total_rows.toLocaleString('vi-VN')} dòng · bảng hiển thị ${f.rows.length} dòng đầu`);
+  if (f.kind === 'json' && f.truncated) meta.push(`hiển thị ${f.content.split('\n').length}/${f.total_lines} dòng`);
+  $('#dvMeta').textContent = meta.join(' · ');
+  $('#dvVscode').href = 'vscode://file/' + D.root + '/' + f.path;
+  $('#dvRaw').href = f.path;
+  const prod = (f.producedBy||[]).map(s=>`<button data-step="${s}">${STEP[s].file}</button>`).join(' ');
+  const used = (f.usedBy||[]).map(s=>`<button data-step="${s}">${STEP[s].file}</button>`).join(' ');
+  const stepOf = D.steps.find(s => s.file === f.path);
+  $('#dvLineage').innerHTML = (prod ? `<span>Sinh bởi: ${prod}</span>` : '') + (used ? `<span>Được dùng bởi: ${used}</span>` : '')
+    + (stepOf ? `<span>Bước ${stepOf.order}: ${esc(stepOf.title)} <button data-step="${stepOf.id}">xem trên sơ đồ</button></span>` : '');
+  $('#dvLineage').style.display = $('#dvLineage').innerHTML ? '' : 'none';
+  $('#dvTabs').style.display = f.doc ? '' : 'none';
+  $('#dvTabs').innerHTML = f.doc ? `<button data-tab="doc" class="${tab==='doc'?'on':''}">📖 Giải thích</button><button data-tab="raw" class="${tab==='raw'?'on':''}">📄 Nội dung file</button>` : '';
+  const out = $('#dvContent'), ol = $('#dvOutline');
+  ol.style.display = 'none'; ol.innerHTML = '';
+  out.innerHTML = tab === 'doc' ? renderDoc(f) : renderRaw(f);
+  out.scrollTop = state.scroll || 0; out.scrollLeft = 0;
+  if (tab === 'raw' && f.outline && f.outline.length){
+    ol.style.display = '';
+    ol.innerHTML = '<div style="font:600 11px Segoe UI;color:var(--muted);cursor:default">HÀM / LỚP</div>' +
+      f.outline.map(o => `<div class="${o.nested?'nested':''}" data-line="${o.line}">${o.kind==='class'?'◆':'ƒ'} ${o.name}<span class="ln">:${o.line}</span></div>`).join('');
+  }
+  if (!document.body.classList.contains('open')){ lastFocus = document.activeElement; document.body.classList.add('open'); $('#dvClose').focus(); }
+  let line = state.line, n = state.n || 1;
+  if (state.fn){ const o = (f.outline||[]).find(o => o.name === state.fn); if (o) line = o.line; }
+  if (line && tab === 'raw') setTimeout(() => gotoLine(line, n), 60);
+}
+function openFile(path, fn, line, n){ show({path, fn, line: line ? +line : 0, n: n ? +n : 1}, true); }
+function gotoLine(line, n=1){
   const band = $('#hlband'); if (!band) return;
   const top = 10 + (line-1)*20;
-  band.style.display = ''; band.style.top = top + 'px';
-  $('#dvContent').scrollTop = Math.max(0, top - 80);
-  const f = D.files[$('#dvPath').textContent];
-  $('#dvVscode').href = 'vscode://file/' + D.root + '/' + f.path + ':' + line;
+  band.style.display = ''; band.style.top = top + 'px'; band.style.height = (n*20) + 'px';
+  $('#dvContent').scrollTop = Math.max(0, top - 90);
+  $('#dvVscode').href = 'vscode://file/' + D.root + '/' + cur.path + ':' + line;
 }
-function closeViewer(){ document.body.classList.remove('open'); if (lastFocus) lastFocus.focus(); }
+function closeViewer(){ document.body.classList.remove('open'); viewStack = []; cur = null; if (lastFocus) lastFocus.focus(); }
 $('#dvClose').onclick = closeViewer; $('#scrim').onclick = closeViewer;
+$('#dvBack').onclick = () => { const prev = viewStack.pop(); if (prev) show(prev, false); };
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeViewer(); });
 $('#dvOutline').onclick = e => { const d = e.target.closest('[data-line]'); if (d) gotoLine(+d.dataset.line); };
+$('#dvTabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b && cur) show({path: cur.path, tab: b.dataset.tab}, false); };
+$('#dvContent').addEventListener('scroll', () => { if (cur) cur.scroll = $('#dvContent').scrollTop; });
 
 /* global click delegation */
 document.addEventListener('click', e => {
   const st = e.target.closest('[data-step]');
   if (st){ e.preventDefault(); closeViewer(); selectStep(st.dataset.step); $('#luong').scrollIntoView({behavior:'smooth'}); return; }
   const op = e.target.closest('[data-open]');
-  if (op){ e.preventDefault(); openFile(op.dataset.open, op.dataset.fn); return; }
+  if (op){ e.preventDefault(); openFile(op.dataset.open, op.dataset.fn, op.dataset.line, op.dataset.n); return; }
   const a = e.target.closest('.md a[href]');
   if (a){ const h = decodeURIComponent(a.getAttribute('href')); if (D.files[h]){ e.preventDefault(); openFile(h); } }
 });
@@ -874,7 +971,7 @@ buildPipe(); buildResults(); buildRun(); buildExplorer();
 selectStep('preprocess');
 requestAnimationFrame(drawEdges);
 const deep = decodeURIComponent(location.hash).match(/^#open=([^:]+)(?::(\w+))?$/);
-if (deep && D.files[deep[1]]) openFile(deep[1], deep[2]);
+if (deep && D.files[deep[1]]) { const isNum = /^\d+$/.test(deep[2]||''); openFile(deep[1], isNum ? null : deep[2], isNum ? deep[2] : 0); }
 addEventListener('resize', drawEdges);
 addEventListener('load', drawEdges);
 </script>
