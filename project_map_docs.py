@@ -74,7 +74,9 @@ def bar_svg(values: list[float], labels: list[str], highlight: int | None = None
 
 def line_svg(series: dict[str, list[float]], bars: list[float] | None = None, w=660, h=200) -> str:
     n = len(bars or next(iter(series.values())))
-    top = max([*(bars or []), *(v for s in series.values() for v in s)]) * 1.08
+    # Khai báo rõ kiểu để Pylance biết max() trả về số thực dùng cho trục tung.
+    plot_values: list[float] = [*(bars or []), *(v for s in series.values() for v in s)]
+    top = max(plot_values) * 1.08
     pad, pad_b = 8, 18
     x = lambda i: pad + (w - 2 * pad) * i / max(1, n - 1)
     y = lambda v: pad + (h - pad - pad_b) * (1 - v / top)

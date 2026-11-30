@@ -9,7 +9,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
-from sklearn.pipeline import make_pipeline
+from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.linear_model import LinearRegression
 from sklearn.ensemble import RandomForestRegressor, HistGradientBoostingRegressor
@@ -208,7 +208,8 @@ def main():
     result, threshold_scores = score_two_stage(classifier, regressor, val, features)
     best_threshold = result["sale_probability_threshold"]
     results = [result]
-    fitted = {"TwoStageDemand": (classifier, regressor)}
+    # Chỉ lưu mô hình một tầng ở đây; hai tầng dùng classifier và regressor riêng.
+    fitted: dict[str, Pipeline] = {}
     print(f"    Ngưỡng có bán của TwoStageDemand: {best_threshold:.0%}")
 
     # Chấm các mô hình hồi quy trực tiếp trên cùng tập validation.
@@ -227,10 +228,9 @@ def main():
     best = min(results, key=lambda x: x["validation"]["MAE"])["model"]
     step(3, 4, f"Đánh giá {best} trên tập test")
     if best == "TwoStageDemand":
-        clf, reg = fitted[best]
         test_pred = (
-            clf.predict_proba(test[features])[:, 1] >= best_threshold
-        ) * np.maximum(0, reg.predict(test[features]))
+            classifier.predict_proba(test[features])[:, 1] >= best_threshold
+        ) * np.maximum(0, regressor.predict(test[features]))
     else:
         test_pred = np.maximum(0, fitted[best].predict(test[features]))
     test_result = metrics(test[TARGET], test_pred)
