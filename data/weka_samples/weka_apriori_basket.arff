@@ -1,0 +1,164 @@
+@relation market_basket_apriori
+
+@attribute "ASSORTED COLOUR BIRD ORNAMENT" {no, yes}
+@attribute "BAKING SET 9 PIECE RETROSPOT" {no, yes}
+@attribute "HOT WATER BOTTLE TEA AND SYMPATHY" {no, yes}
+@attribute "JUMBO BAG RED WHITE SPOTTY" {no, yes}
+@attribute "PACK OF 72 RETRO SPOT CAKE CASES" {no, yes}
+@attribute "PAPER CHAIN KIT 50S CHRISTMAS" {no, yes}
+@attribute "RETRO SPOT TEA SET CERAMIC 11 PC" {no, yes}
+@attribute "REX CASH+CARRY JUMBO SHOPPER" {no, yes}
+@attribute "SCOTTIE DOG HOT WATER BOTTLE" {no, yes}
+@attribute "SET OF THREE 50S GIFT WRAPS" {no, yes}
+@attribute "STRAWBERRY CERAMIC TRINKET BOX" {no, yes}
+@attribute "UNION JACK HOT WATER BOTTLE" {no, yes}
+@attribute "WHITE CHERRY LIGHTS" {no, yes}
+@attribute "WHITE HANGING HEART T-LIGHT HOLDER" {no, yes}
+@attribute "WOODEN BOX ADVENT CALENDAR" {no, yes}
+
+@data
+no,no,no,no,no,no,no,no,no,no,yes,no,yes,no,no
+yes,no,no,no,no,no,no,no,yes,no,no,no,no,no,no
+no,no,no,no,no,no,no,no,yes,no,no,no,no,no,yes
+no,yes,no,no,no,no,yes,no,no,no,no,no,no,no,no
+no,yes,no,no,no,no,no,no,yes,no,no,no,no,no,no
+no,no,no,no,no,no,no,no,yes,no,no,no,no,yes,no
+no,yes,no,no,no,no,no,no,no,no,no,no,no,no,no
+no,no,yes,yes,no,yes,no,no,yes,no,no,yes,no,yes,no
+no,yes,no,no,no,no,yes,no,no,no,no,no,yes,no,no
+no,no,no,no,yes,no,no,no,no,no,yes,yes,no,no,no
+yes,no,yes,no,no,no,no,no,no,no,no,yes,no,yes,no
+no,no,no,no,no,yes,no,no,no,yes,no,yes,no,no,no
+no,yes,no,yes,no,yes,yes,no,no,no,no,no,no,no,no
+no,no,no,no,no,no,no,no,no,no,no,no,no,yes,no
+no,no,no,no,no,yes,no,no,no,no,no,no,yes,yes,no
+no,no,yes,no,no,yes,no,no,no,no,no,no,no,no,no
+yes,no,yes,no,no,no,no,no,yes,no,no,yes,yes,no,yes
+yes,no,no,no,no,no,no,no,no,no,no,no,no,no,no
+no,no,no,no,no,no,no,no,no,no,no,no,no,yes,no
+no,no,no,no,no,yes,no,no,no,yes,no,no,no,no,no
+no,no,no,no,no,no,no,yes,yes,no,no,no,no,yes,no
+no,no,no,no,yes,yes,no,no,yes,no,no,no,no,no,no
+no,no,no,yes,no,yes,yes,yes,no,no,yes,no,no,no,no
+no,no,no,no,no,no,no,no,no,no,yes,yes,no,no,no
+yes,no,no,no,no,yes,yes,no,no,no,no,no,no,no,no
+no,no,no,no,no,yes,no,no,no,no,no,no,no,no,no
+no,no,no,no,no,no,yes,no,no,no,no,no,no,no,no
+no,no,no,no,no,yes,no,no,no,no,no,yes,no,no,no
+no,no,no,no,no,no,yes,no,no,no,no,no,no,no,no
+no,no,no,no,yes,no,no,no,yes,no,yes,no,no,no,no
+no,yes,no,yes,no,yes,no,no,no,no,no,no,no,no,no
+no,yes,no,no,no,yes,no,yes,no,no,no,no,no,no,no
+no,no,no,no,no,yes,no,no,yes,yes,no,no,no,no,yes
+no,yes,no,no,yes,no,no,no,no,yes,no,yes,no,yes,no
+no,no,no,yes,yes,no,no,no,no,no,no,no,no,no,no
+yes,no,no,no,no,no,no,no,no,no,no,no,no,no,no
+no,no,yes,no,no,no,no,no,yes,no,no,no,no,no,no
+no,no,no,no,no,no,no,yes,no,no,no,no,no,no,no
+no,no,no,no,no,no,no,yes,yes,no,no,no,no,no,no
+no,no,no,yes,no,no,yes,no,no,no,no,no,no,no,no
+no,no,no,no,no,yes,no,yes,no,no,no,no,no,no,no
+no,yes,no,no,no,no,no,no,no,no,no,no,yes,no,no
+no,no,no,no,no,no,no,yes,no,yes,no,no,no,no,no
+no,yes,no,no,no,no,yes,no,no,no,no,no,no,no,no
+no,yes,no,no,no,no,no,no,no,no,yes,yes,no,no,no
+no,yes,no,no,no,no,no,no,no,no,yes,no,no,no,no
+no,no,no,no,no,yes,no,no,no,no,no,no,no,yes,yes
+no,no,no,no,no,no,no,yes,no,no,no,no,no,no,no
+no,no,no,no,yes,no,no,no,no,no,yes,no,no,no,no
+no,no,yes,no,no,no,no,no,no,no,no,no,no,no,no
+no,no,no,no,no,no,no,no,no,no,no,no,no,no,yes
+yes,no,no,no,no,no,no,no,no,no,no,no,no,no,no
+no,no,no,no,no,yes,no,no,no,no,no,no,no,yes,yes
+yes,no,no,no,no,yes,no,no,no,yes,no,no,yes,no,no
+no,no,yes,no,no,no,no,yes,no,no,yes,no,no,no,no
+no,yes,yes,yes,yes,yes,yes,no,yes,yes,yes,no,yes,yes,yes
+no,no,no,yes,no,no,no,no,no,no,no,no,no,no,no
+yes,yes,yes,yes,yes,no,yes,no,yes,no,no,no,no,no,no
+no,no,no,no,no,yes,no,no,no,no,no,no,no,no,yes
+no,no,yes,no,no,yes,no,no,no,no,no,no,no,no,yes
+no,no,no,no,no,yes,no,no,no,no,no,no,no,no,yes
+no,no,yes,no,no,no,no,no,no,no,no,no,no,no,yes
+no,no,no,no,no,yes,no,no,no,yes,no,no,no,no,yes
+no,no,no,no,no,yes,no,no,no,no,no,no,no,no,yes
+no,no,no,no,no,yes,no,no,no,no,no,no,no,no,yes
+no,no,no,no,no,yes,no,no,no,yes,no,no,no,no,yes
+no,no,no,no,no,yes,no,no,no,no,no,no,no,no,yes
+no,no,no,no,no,yes,no,no,no,no,no,no,no,no,yes
+no,no,no,no,no,yes,no,no,no,yes,no,no,no,no,no
+no,no,yes,no,no,no,no,no,no,no,no,yes,no,no,no
+no,no,no,yes,no,no,no,no,no,no,no,no,no,no,no
+no,no,no,no,no,no,no,no,no,no,yes,no,no,no,no
+no,no,no,no,no,no,no,no,yes,no,no,no,no,no,no
+no,no,no,yes,no,no,no,no,yes,no,no,no,no,no,no
+no,yes,no,yes,yes,no,no,no,no,no,yes,no,yes,yes,no
+no,no,no,no,no,no,no,no,no,no,no,no,no,yes,no
+no,no,yes,yes,no,no,no,no,yes,no,no,no,no,no,no
+no,no,no,no,no,no,no,no,no,no,no,no,no,yes,no
+no,no,no,no,no,yes,no,no,no,yes,no,no,no,no,no
+yes,no,no,no,no,no,yes,no,no,no,no,no,no,no,no
+no,no,no,no,no,no,no,no,no,yes,no,no,no,no,no
+no,no,no,no,yes,no,yes,no,no,no,no,yes,no,no,no
+yes,no,no,no,no,no,no,no,no,no,no,no,yes,yes,no
+no,no,no,no,no,no,no,no,no,no,no,no,yes,no,no
+no,no,no,no,no,yes,no,no,no,no,no,no,no,no,no
+no,no,no,no,no,no,no,no,no,no,no,no,yes,no,no
+no,no,no,no,no,no,no,no,no,no,no,no,no,yes,no
+no,no,yes,no,no,no,no,no,no,no,no,no,no,yes,no
+yes,no,no,no,no,no,no,no,no,no,no,no,no,yes,no
+no,no,no,no,no,no,no,no,no,yes,no,no,no,no,no
+no,no,no,no,no,yes,no,no,no,no,no,no,no,no,no
+no,no,yes,no,no,no,no,no,no,no,no,no,no,no,no
+no,no,no,no,yes,no,no,no,no,no,no,no,no,no,no
+no,yes,no,no,yes,no,no,no,no,no,no,no,no,no,no
+no,no,no,no,no,no,no,no,no,no,no,no,no,yes,no
+no,no,no,yes,no,no,no,no,no,no,no,no,no,yes,no
+no,no,no,no,no,no,no,no,no,yes,no,no,no,no,no
+yes,yes,no,no,no,yes,yes,no,no,no,no,no,no,yes,no
+no,no,no,no,no,no,no,yes,no,no,no,no,no,no,no
+no,yes,no,no,no,no,no,no,no,no,no,no,no,no,no
+yes,no,no,no,yes,no,no,no,no,no,no,no,yes,yes,no
+no,no,no,no,no,yes,no,no,yes,no,no,no,no,no,no
+no,no,no,no,no,no,no,no,no,no,no,no,yes,no,no
+no,no,no,no,no,no,no,no,no,no,no,no,no,yes,no
+yes,no,no,yes,yes,yes,no,no,yes,no,no,no,no,no,no
+no,no,no,yes,yes,yes,no,no,no,no,no,no,yes,yes,no
+no,no,yes,no,yes,no,no,no,yes,no,yes,no,no,no,no
+no,no,no,no,no,yes,no,no,no,no,no,no,no,no,no
+no,no,no,no,yes,no,no,no,no,no,no,no,no,no,no
+no,no,yes,no,no,no,no,no,yes,no,no,no,no,no,no
+no,yes,no,no,no,no,no,no,no,no,no,no,no,no,no
+no,no,no,no,no,yes,no,no,no,no,no,no,no,no,no
+no,no,no,no,no,no,no,no,no,yes,no,no,no,no,no
+no,no,no,yes,yes,yes,no,no,no,no,no,no,no,no,no
+no,no,no,no,no,no,no,yes,no,no,no,no,no,no,no
+no,no,yes,no,no,no,no,no,no,no,no,yes,no,no,no
+no,no,yes,no,no,no,no,yes,no,yes,yes,no,no,no,no
+no,no,no,no,no,no,no,no,no,no,no,yes,yes,yes,no
+no,no,no,no,no,no,no,no,no,no,no,no,no,yes,yes
+yes,no,no,no,yes,no,no,no,no,yes,no,no,no,yes,no
+no,no,yes,yes,no,no,no,no,no,no,no,no,no,no,no
+no,no,yes,no,no,no,no,no,no,no,no,yes,no,no,no
+no,no,no,yes,no,no,no,no,no,no,yes,no,no,no,no
+no,no,no,no,no,no,no,yes,no,no,no,no,no,no,no
+no,no,no,no,yes,no,no,no,no,no,no,no,no,no,no
+no,no,no,no,yes,no,no,yes,yes,yes,no,no,no,no,no
+no,no,no,no,no,no,no,yes,no,no,no,no,no,no,yes
+no,no,no,no,yes,no,no,no,no,no,no,no,no,yes,no
+no,no,no,no,no,no,no,no,no,no,yes,no,yes,no,no
+no,no,no,no,yes,no,no,no,no,no,no,no,no,no,no
+no,yes,no,no,no,yes,yes,no,yes,no,no,yes,no,no,no
+no,no,no,no,no,no,no,yes,no,no,no,no,no,no,no
+no,no,no,no,no,no,no,yes,no,no,no,no,no,no,no
+no,no,no,no,no,yes,no,no,no,no,no,no,no,no,no
+yes,yes,yes,no,no,no,yes,yes,yes,no,no,yes,no,no,no
+no,no,no,no,no,no,no,no,no,no,yes,no,no,no,no
+no,yes,no,no,no,no,no,no,no,no,no,no,no,no,no
+no,no,no,no,no,no,no,no,no,yes,no,no,no,no,no
+no,no,no,no,yes,yes,no,yes,no,no,no,no,no,yes,no
+no,yes,no,yes,no,yes,yes,no,yes,yes,no,no,no,no,no
+no,no,no,yes,no,no,no,yes,no,no,no,no,yes,yes,no
+no,no,no,no,no,yes,no,no,no,no,no,no,no,no,no
+no,no,no,no,no,no,no,no,no,no,no,no,yes,yes,no
+no,no,yes,no,no,no,no,no,no,yes,no,no,no,no,no
+no,no,no,no,no,no,no,no,no,no,no,no,yes,no,no

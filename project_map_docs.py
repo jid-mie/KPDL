@@ -74,7 +74,9 @@ def bar_svg(values: list[float], labels: list[str], highlight: int | None = None
 
 def line_svg(series: dict[str, list[float]], bars: list[float] | None = None, w=660, h=200) -> str:
     n = len(bars or next(iter(series.values())))
-    top = max([*(bars or []), *(v for s in series.values() for v in s)]) * 1.08
+    # Khai báo rõ kiểu để Pylance biết max() trả về số thực dùng cho trục tung.
+    plot_values: list[float] = [*(bars or []), *(v for s in series.values() for v in s)]
+    top = max(plot_values) * 1.08
     pad, pad_b = 8, 18
     x = lambda i: pad + (w - 2 * pad) * i / max(1, n - 1)
     y = lambda v: pad + (h - pad - pad_b) * (1 - v / top)
@@ -460,8 +462,8 @@ DOCS: dict[str, dict] = {
     "reports/monthly_sales.csv": {
         "what": "Tổng lượng bán, doanh thu và số hóa đơn <b>theo tháng</b> (từ mọi giao dịch sạch).",
         "steps": [
-            {"t": "Gom giao dịch theo ngày.", "code": ("eda.py", "daily=tx.groupby('Date')", 1)},
-            {"t": "Cộng dồn ngày → tháng (MS = đầu tháng) và tuần.", "code": ("eda.py", "monthly=daily.resample('MS')", 2)},
+            {"t": "Gom giao dịch theo ngày.", "code": ("eda.py", '    daily = (', 1)},
+            {"t": "Cộng dồn ngày → tháng (MS = đầu tháng) và tuần.", "code": ("eda.py", '    monthly = daily.resample("MS")', 2)},
             {"t": "Ghi CSV.", "code": ("eda.py", "monthly.to_csv", 1)},
         ],
         "columns": [("Date", "Ngày đầu tháng"), ("Quantity", "Tổng số lượng"), ("Revenue", "Tổng doanh thu"), ("Invoices", "Tổng số hóa đơn khác nhau của từng ngày, cộng lại")],
@@ -469,27 +471,27 @@ DOCS: dict[str, dict] = {
     },
     "reports/weekly_sales.csv": {
         "what": "Như monthly_sales.csv nhưng <b>theo tuần</b>.",
-        "steps": [{"t": "Cộng dồn ngày → tuần kết thúc vào thứ Hai.", "code": ("eda.py", "monthly=daily.resample('MS')", 2)},
+        "steps": [{"t": "Cộng dồn ngày → tuần kết thúc vào thứ Hai.", "code": ("eda.py", '    monthly = daily.resample("MS")', 2)},
                   {"t": "Ghi CSV.", "code": ("eda.py", "weekly.to_csv", 1)}],
         "columns": [("Date", "Ngày thứ Hai <b>cuối</b> tuần"), ("Quantity, Revenue, Invoices", "Tổng trong tuần")],
         "example": ex_weekly_sales,
     },
     "reports/product_summary.csv": {
         "what": "Xếp hạng <b>mã hàng theo doanh thu</b>.",
-        "steps": [{"t": "Gom theo StockCode, sắp xếp doanh thu giảm dần.", "code": ("eda.py", "product=tx.groupby('StockCode')", 1)},
-                  {"t": "Tính tỷ trọng doanh thu của 10% mã đầu.", "code": ("eda.py", "topn=", 1)}],
+        "steps": [{"t": "Gom theo StockCode, sắp xếp doanh thu giảm dần.", "code": ("eda.py", '    products = (', 1)},
+                  {"t": "Tính tỷ trọng doanh thu của 10% mã đầu.", "code": ("eda.py", '    top_product_count =', 1)}],
         "columns": [("StockCode", "Mã"), ("Transactions", "Số hóa đơn khác nhau chứa mã"), ("Quantity", "Tổng số lượng"), ("Revenue", "Tổng doanh thu")],
         "example": ex_product_summary,
     },
     "reports/country_summary.csv": {
         "what": "Tổng hợp <b>theo quốc gia</b> và tỷ trọng doanh thu.",
-        "steps": [{"t": "Gom theo Country, tính RevenueShare.", "code": ("eda.py", "country=(tx.groupby('Country')", 2)}],
+        "steps": [{"t": "Gom theo Country, tính RevenueShare.", "code": ("eda.py", '    countries = (', 2)}],
         "columns": [("Country", "Quốc gia"), ("Transactions", "Số hóa đơn"), ("Customers", "Số khách định danh"), ("Quantity, Revenue", "Tổng"), ("RevenueShare", "Revenue / tổng doanh thu mọi nước")],
         "example": ex_country,
     },
     "reports/eda_report.json": {
         "what": "Các con số tóm tắt của EDA: quy mô dữ liệu, phân bố số lượng/giá, top mã/khách/nước, đỉnh doanh thu.",
-        "steps": [{"t": "Dict <code>report</code> gom các chỉ số.", "code": ("eda.py", "report={'rows'", 13)}],
+        "steps": [{"t": "Dict <code>report</code> gom các chỉ số.", "code": ("eda.py", '    report = {', 13)}],
         "columns": [("quantity_distribution / unit_price_distribution", "count, mean, std, min, phân vị 50/90/95/99%, max"),
                     ("top_10_*", "10 mã / khách / nước đứng đầu theo doanh thu"),
                     ("customer_revenue_quantiles", "Phân vị doanh thu mỗi khách")],
@@ -499,11 +501,11 @@ DOCS: dict[str, dict] = {
     "reports/daily_anomalies.csv": {
         "what": "Mỗi dòng là <b>một ngày có giao dịch</b> (604 ngày). File cho biết tổng lượng bán / doanh thu ngày đó, mức “bình thường” gần đây (trung vị), và 3 cờ bất thường.",
         "steps": [
-            {"t": "Nguồn: giao dịch sạch (gồm cả mã phí). Gom theo ngày → TotalQuantity, TotalRevenue, InvoiceCount. Ngày không có giao dịch (thường là thứ Bảy) <b>không</b> có dòng.", "code": ("mining.py", "daily = tx.groupby('Date').agg(TotalQuantity", 2)},
-            {"t": "Mức nền = <b>trung vị của 28 dòng trước đó</b> (rolling 28, cần tối thiểu 7, rồi <code>shift(1)</code> để không tính chính ngày đang xét).", "code": ("mining.py", "daily['QuantityRollingMedian28']", 2)},
-            {"t": "Tỷ lệ = giá trị ngày / trung vị. Gắn cờ nếu tỷ lệ ≥ 3 (cao bất thường) hoặc ≤ 0,33 (thấp bất thường).", "code": ("mining.py", "for col, baseline, flag in", 3)},
-            {"t": "Cờ thứ ba: Isolation Forest trên log(1+x) của 3 chỉ số, contamination = 2% (≈ 2% số ngày bị gắn). Fit trên toàn kỳ → chỉ dùng hồi cứu.", "code": ("mining.py", "x = np.log1p(daily[['TotalQuantity'", 3)},
-            {"t": "Gọi hàm và ghi CSV.", "code": ("mining.py", "anomalies = detect_anomalies(tx)", 2)},
+            {"t": "Nguồn: giao dịch sạch (gồm cả mã phí). Gom theo ngày → TotalQuantity, TotalRevenue, InvoiceCount. Ngày không có giao dịch (thường là thứ Bảy) <b>không</b> có dòng.", "code": ("mining.py", '    daily = (', 2)},
+            {"t": "Mức nền = <b>trung vị của 28 dòng trước đó</b> (rolling 28, cần tối thiểu 7, rồi <code>shift(1)</code> để không tính chính ngày đang xét).", "code": ("mining.py", '    daily["QuantityRollingMedian28"]', 2)},
+            {"t": "Tỷ lệ = giá trị ngày / trung vị. Gắn cờ nếu tỷ lệ ≥ 3 (cao bất thường) hoặc ≤ 0,33 (thấp bất thường).", "code": ("mining.py", '    for value_column, baseline_column, flag_column in', 3)},
+            {"t": "Cờ thứ ba: Isolation Forest trên log(1+x) của 3 chỉ số, contamination = 2% (≈ 2% số ngày bị gắn). Fit trên toàn kỳ → chỉ dùng hồi cứu.", "code": ("mining.py", '    anomaly_features =', 3)},
+            {"t": "Gọi hàm và ghi CSV.", "code": ("mining.py", '    anomalies = detect_anomalies(transactions)', 2)},
         ],
         "columns": [
             ("Date", "Ngày có giao dịch"),
@@ -533,7 +535,7 @@ DOCS: dict[str, dict] = {
     "reports/product_demand_anomalies.parquet": {
         "what": "Cờ bất thường <b>cấp sản phẩm</b>: với từng mã, ngày bán nào vượt hẳn so với các ngày bán trước của chính mã đó.",
         "steps": [
-            {"t": "Chỉ lấy hàng hóa, gom (StockCode, Date) → DailyDemand. Chỉ có ngày <b>có bán</b> (không lấp 0).", "code": ("mining.py", "product = tx[is_merchandise_code", 2)},
+            {"t": "Chỉ lấy hàng hóa, gom (StockCode, Date) → DailyDemand. Chỉ có ngày <b>có bán</b> (không lấp 0).", "code": ("mining.py", '    product = transactions[is_merchandise_code', 2)},
             {"t": "Với mỗi mã: lấy chuỗi ngày có bán, tính Q1, Q3 của tối đa 90 lần bán trước (cần ≥ 12), cờ nếu lượng &gt; Q3 + 1,5 × (Q3 − Q1).", "code": ("mining.py", "def _robust_positive_flags", 8)},
             {"t": "Ghi parquet.", "code": ("mining.py", "product_daily.to_parquet", 1)},
         ],
@@ -543,12 +545,12 @@ DOCS: dict[str, dict] = {
     "reports/association_rules.csv": {
         "what": "Toàn bộ <b>5.187 luật đồng mua</b> dạng “mua A thì thường mua B”, tìm bằng Apriori trên 39.516 hóa đơn.",
         "steps": [
-            {"t": "Chỉ lấy hàng hóa (bỏ mã phí) để tạo giỏ.", "code": ("mining.py", "tx = tx[~tx['InvoiceNo']", 2)},
-            {"t": "Mỗi hóa đơn → một <b>tập</b> mã (mua 2 lần cùng mã vẫn tính 1).", "code": ("mining.py", "baskets = [set(g['StockCode']", 2)},
+            {"t": "Chỉ lấy hàng hóa (bỏ mã phí) để tạo giỏ.", "code": ("mining.py", '    transactions = transactions[', 2)},
+            {"t": "Mỗi hóa đơn → một <b>tập</b> mã (mua 2 lần cùng mã vẫn tính 1).", "code": ("mining.py", '    baskets = [', 2)},
             {"t": "Đếm tần suất từng mã, giữ mã có support ≥ 0,5%.", "code": ("mining.py", "for basket in baskets:\n        for item in basket:", 4)},
-            {"t": "Tạo cặp ứng viên từ các mã phổ biến; đếm số giỏ chứa mỗi cặp; giữ cặp có support ≥ 0,5%. (max_len = 2 → chỉ xét cặp)", "code": ("mining.py", "        if k == 2:", 8)},
-            {"t": "Sinh luật A → B và B → A từ mỗi cặp; giữ nếu confidence ≥ 15%; lift = confidence / support(B).", "code": ("mining.py", "for itemset, sup in support.items():", 16)},
-            {"t": "Gọi với ngưỡng thực tế và ghi CSV.", "code": ("mining.py", "rules = apriori_rules(baskets_tx", 3)},
+            {"t": "Tạo cặp ứng viên từ các mã phổ biến; đếm số giỏ chứa mỗi cặp; giữ cặp có support ≥ 0,5%. (max_len = 2 → chỉ xét cặp)", "code": ("mining.py", '        if itemset_size == 2:', 8)},
+            {"t": "Sinh luật A → B và B → A từ mỗi cặp; giữ nếu confidence ≥ 15%; lift = confidence / support(B).", "code": ("mining.py", '    for itemset, itemset_support in support.items():', 16)},
+            {"t": "Gọi với ngưỡng thực tế và ghi CSV.", "code": ("mining.py", '    rules = apriori_rules(', 3)},
         ],
         "columns": [("antecedent", "Vế trái A (danh sách mã)"), ("consequent", "Vế phải B"),
                     ("support", "n<sub>AB</sub> / N — tỷ lệ hóa đơn có cả A và B"),
@@ -559,8 +561,8 @@ DOCS: dict[str, dict] = {
     },
     "reports/association_rules.json": {
         "what": "Cùng các luật như CSV, kèm tham số và 3 bảng xếp hạng (lift, confidence, support) chỉ lấy luật support ≥ 1%.",
-        "steps": [{"t": "Lọc luật support ≥ 1% rồi lấy top 10 theo từng tiêu chí.", "code": ("mining.py", "interpretable=[r for r", 4)},
-                  {"t": "Dựng và ghi report.", "code": ("mining.py", "    report={", 9)}],
+        "steps": [{"t": "Lọc luật support ≥ 1% rồi lấy top 10 theo từng tiêu chí.", "code": ("mining.py", '    interpretable_rules = [', 4)},
+                  {"t": "Dựng và ghi report.", "code": ("mining.py", '    report = {', 9)}],
         "columns": [("invoice_count", "N = số giỏ"), ("min_support, min_confidence, max_itemset_length", "Tham số Apriori"),
                     ("rules", "Toàn bộ luật"), ("top_by_lift / top_by_confidence / top_by_support", "Top 10 trong luật support ≥ 1%")],
         "example": ex_assoc_json,
@@ -617,7 +619,7 @@ DOCS: dict[str, dict] = {
     },
     "reports/clustering_report.json": {
         "what": "Kết quả chọn số cụm và hồ sơ từng cụm.",
-        "steps": [{"t": "Hồ sơ cụm: số mã, %, và mean/std/min/max của 4 chỉ số.", "code": ("clustering.py", 'cluster_profiles[f"cluster_{c}"]', 15)},
+        "steps": [{"t": "Hồ sơ cụm: số mã, %, và mean/std/min/max của 4 chỉ số.", "code": ("clustering.py", '        cluster_profiles[f"cluster_{cluster_id}"]', 15)},
                   {"t": "Dựng report.", "code": ("clustering.py", "    report = {", 14)}],
         "columns": [("elbow_inertias", "Tổng bình phương khoảng cách tới tâm cụm, theo k"), ("silhouette_scores", "Độ tách cụm, theo k"), ("cluster_profiles", "Hồ sơ 3 cụm")],
         "example": ex_clustering_report,
@@ -626,20 +628,20 @@ DOCS: dict[str, dict] = {
     "data/model/predictions/test_predictions.parquet": {
         "what": "Dự báo của mô hình ngày được chọn cho <b>mọi</b> dòng test (928.112 dòng). Là đầu vào của dự báo tuần, mô hình gián đoạn, mô phỏng tồn kho.",
         "steps": [
-            {"t": "Bỏ dòng thiếu Lag_1, lấy mẫu 250.000 dòng train.", "code": ("modeling.py", "train=train.dropna(subset=['Lag_1'])", 4)},
-            {"t": "Chọn 19 đặc trưng: loại mọi cột trong DROP (mục tiêu, giá/hóa đơn cùng ngày, thống kê toàn kỳ, nhãn cụm…).", "code": ("modeling.py", "DROP={TARGET", 1)},
-            {"t": "TwoStageDemand: một bộ phân loại “có bán?” + một bộ hồi quy “bán bao nhiêu” (chỉ học trên dòng có bán).", "code": ("modeling.py", "hurdle_classifier=make_pipeline", 6)},
-            {"t": "Dò ngưỡng xác suất trên validation.", "code": ("modeling.py", "threshold_grid=", 8)},
-            {"t": "Huấn luyện 4 mô hình còn lại, chọn mô hình MAE validation nhỏ nhất.", "code": ("modeling.py", "for name, estimator in estimators.items():", 10)},
-            {"t": "Dự báo test: (p ≥ 0,75) × lượng dự báo; ghi parquet + 2.000 dòng mẫu CSV.", "code": ("modeling.py", "    if best=='TwoStageDemand':", 9)},
+            {"t": "Bỏ dòng thiếu Lag_1, lấy mẫu 250.000 dòng train.", "code": ("modeling.py", '    train = train.dropna(subset=["Lag_1"])', 4)},
+            {"t": "Chọn 19 đặc trưng: loại mọi cột trong DROP (mục tiêu, giá/hóa đơn cùng ngày, thống kê toàn kỳ, nhãn cụm…).", "code": ("modeling.py", 'DROP = {', 1)},
+            {"t": "TwoStageDemand: một bộ phân loại “có bán?” + một bộ hồi quy “bán bao nhiêu” (chỉ học trên dòng có bán).", "code": ("modeling.py", '    hurdle_classifier = make_pipeline(', 6)},
+            {"t": "Dò ngưỡng xác suất trên validation.", "code": ("modeling.py", '    for threshold in SALE_THRESHOLDS:', 8)},
+            {"t": "Huấn luyện 4 mô hình còn lại, chọn mô hình MAE validation nhỏ nhất.", "code": ("modeling.py", '    for name, estimator in regression_candidates().items():', 10)},
+            {"t": "Dự báo test: (p ≥ 0,75) × lượng dự báo; ghi parquet + 2.000 dòng mẫu CSV.", "code": ("modeling.py", '    if best == "TwoStageDemand":', 9)},
         ],
         "columns": [("StockCode, Date", "Khóa"), ("DailyDemand", "Lượng bán thật"), ("PredictedDemand", "Dự báo (≥ 0)")],
     },
     "data/model/predictions/test_predictions_sample.csv": {
         "what": "2.000 dòng đầu của test_predictions.parquet — để xem nhanh dự báo ngày so với thực tế.",
         "steps": [
-            {"t": "Dự báo hai giai đoạn: chỉ đưa ra số dương khi xác suất có bán ≥ ngưỡng.", "code": ("modeling.py", "    if best=='TwoStageDemand':", 2)},
-            {"t": "Lấy 2.000 dòng đầu ghi CSV.", "code": ("modeling.py", "out=test[['StockCode'", 4)},
+            {"t": "Dự báo hai giai đoạn: chỉ đưa ra số dương khi xác suất có bán ≥ ngưỡng.", "code": ("modeling.py", '    if best == "TwoStageDemand":', 2)},
+            {"t": "Lấy 2.000 dòng đầu ghi CSV.", "code": ("modeling.py", '    out = test[["StockCode", "Date", TARGET]]', 4)},
         ],
         "columns": [("StockCode, Date", "Khóa"), ("DailyDemand", "Lượng bán thật"), ("PredictedDemand", "Dự báo của TwoStageDemand")],
         "example": ex_test_pred_sample,
@@ -648,8 +650,8 @@ DOCS: dict[str, dict] = {
         "what": "Báo cáo dự báo ngày: đặc trưng, kết quả validation của mọi mô hình, ngưỡng, điểm test và các mốc đối chứng.",
         "steps": [
             {"t": "Hàm tính chỉ số MAE, RMSE, WAPE, R².", "code": ("modeling.py", "def metrics", 4)},
-            {"t": "Mốc đối chứng: luôn 0 và Lag-1.", "code": ("modeling.py", "baseline=np.maximum(0,test['Lag_1']", 4)},
-            {"t": "Ghi report + dấu vân tay tệp dự báo.", "code": ("modeling.py", "report={'target'", 6)},
+            {"t": "Mốc đối chứng: luôn 0 và Lag-1.", "code": ("modeling.py", '    baseline = np.maximum(0, test["Lag_1"]', 4)},
+            {"t": "Ghi report + dấu vân tay tệp dự báo.", "code": ("modeling.py", '    report = {', 6)},
         ],
         "columns": [("features", "19 đặc trưng"), ("validation_metrics", "MAE/RMSE/WAPE/R² validation của từng mô hình"),
                     ("threshold_search_validation", "MAE theo từng ngưỡng xác suất"), ("test_metrics", "Điểm test của mô hình chọn"),
@@ -668,7 +670,7 @@ DOCS: dict[str, dict] = {
             {"t": "TwoStageWeekly: phân loại + hồi quy, dò ngưỡng trên validation.", "code": ("weekly_forecasting.py", "    w_clf = make_pipeline", 32)},
             {"t": "Ridge, RF, HistGB, XGBoost.", "code": ("weekly_forecasting.py", "    models = {", 24)},
             {"t": "Chọn theo WAPE validation.", "code": ("weekly_forecasting.py", "candidate_models =", 2)},
-            {"t": "Tham chiếu: cộng 7 dự báo ngày (kiểm tra khớp khóa trước).", "code": ("weekly_forecasting.py", "if daily_reference is not None:", 19)},
+            {"t": "Tham chiếu: cộng 7 dự báo ngày (kiểm tra khớp khóa trước).", "code": ("weekly_forecasting.py", '    if daily_predictions is not None:', 19)},
         ],
         "columns": [("weekly_dataset_summary", "Số dòng, khoảng tuần, % tuần bán 0"), ("models_performance", "val/test của từng phương pháp"),
                     ("selected_best_model_by_val_wape", "Mô hình được chọn"), ("qa_remediations_applied", "Các chỉnh sửa chống rò rỉ")],
@@ -680,7 +682,7 @@ DOCS: dict[str, dict] = {
         "steps": [
             {"t": "Croston/SBA: chỉ cập nhật kích cỡ z và khoảng cách p khi có bán; dự báo = z/p (SBA × (1 − α/2)).", "code": ("intermittent_models.py", "def croston_forecast", 28)},
             {"t": "TSB: cập nhật xác suất có bán p mỗi ngày; dự báo = p × z.", "code": ("intermittent_models.py", "def tsb_forecast", 25)},
-            {"t": "Dò α (và β) trên validation theo WAPE.", "code": ("intermittent_models.py", "    best_croston_alpha = 0.05", 27)},
+            {"t": "Dò α (và β) trên validation theo WAPE.", "code": ("intermittent_models.py", 'def select_croston_alpha(', 27)},
             {"t": "Chạy trên test, kiểm tra khớp test.parquet, ghi file.", "code": ("intermittent_models.py", "test_aligned = daily_df.loc", 10)},
         ],
         "columns": [("StockCode, Date, DailyDemand", "Khóa + thật"), ("Croston_Pred, SBA_Pred, TSB_Pred", "Dự báo một bước của từng mô hình")],
@@ -704,8 +706,8 @@ DOCS: dict[str, dict] = {
         "steps": [
             {"t": "Hàm chi phí: thiếu × C<sub>u</sub> + thừa × C<sub>o</sub>, kèm stockout rate, service level, fill rate.", "code": ("inventory_cost.py", "def calculate_inventory_cost", 43)},
             {"t": "4 kịch bản (C<sub>u</sub>, C<sub>o</sub>).", "code": ("inventory_cost.py", "    scenarios = {", 22)},
-            {"t": "Quantile 0,75 / 0,90 không điều kiện.", "code": ("inventory_cost.py", 'print("1. Training Unconditional', 14)},
-            {"t": "Hurdle: xác suất có bán + phân vị lượng bán khi có bán (0,5/0,75/0,9).", "code": ("inventory_cost.py", 'print("2. Training Hurdle', 24)},
+            {"t": "Quantile 0,75 / 0,90 không điều kiện.", "code": ("inventory_cost.py", '    step(2, 5, "Huấn luyện mô hình phân vị 75% và 90%")', 14)},
+            {"t": "Hurdle: xác suất có bán + phân vị lượng bán khi có bán (0,5/0,75/0,9).", "code": ("inventory_cost.py", '    step(3, 5, "Học khả năng có bán và lượng hàng cần chuẩn bị khi có bán")', 24)},
             {"t": "Mỗi kịch bản: dò (phân vị, ngưỡng, hệ số) trên validation để tối thiểu chi phí, rồi chấm mọi phương án trên test.", "code": ("inventory_cost.py", "for s_name, s_cfg in scenarios.items():", 33)},
             {"t": "Tìm phương án rẻ nhất, ghi report.", "code": ("inventory_cost.py", "    cheapest_models = {", 19)},
         ],
@@ -718,16 +720,16 @@ DOCS: dict[str, dict] = {
 
 # Biểu đồ
 DOCS.update({
-    "reports/figures/monthly_revenue.png": fig("eda.py", "monthly.Revenue.plot", 1, "Doanh thu theo tháng (từ monthly_sales.csv)."),
-    "reports/figures/monthly_quantity.png": fig("eda.py", "monthly.Quantity.plot", 1, "Số lượng bán theo tháng."),
-    "reports/figures/weekly_quantity.png": fig("eda.py", "weekly.Quantity.plot", 1, "Số lượng bán theo tuần (tuần kết thúc thứ Hai)."),
-    "reports/figures/country_revenue_top10.png": fig("eda.py", "country.head(10).sort_values", 1, "10 quốc gia doanh thu cao nhất."),
+    "reports/figures/monthly_revenue.png": fig("eda.py", '    monthly["Revenue"].plot', 1, "Doanh thu theo tháng (từ monthly_sales.csv)."),
+    "reports/figures/monthly_quantity.png": fig("eda.py", '    monthly["Quantity"].plot', 1, "Số lượng bán theo tháng."),
+    "reports/figures/weekly_quantity.png": fig("eda.py", '    weekly["Quantity"].plot', 1, "Số lượng bán theo tuần (tuần kết thúc thứ Hai)."),
+    "reports/figures/country_revenue_top10.png": fig("eda.py", '    countries.head(10).sort_values', 1, "10 quốc gia doanh thu cao nhất."),
     "reports/figures/customer_revenue_distribution.png": fig("eda.py", "revenue_cap =", 2, "Phân bố doanh thu mỗi khách, cắt ở phân vị 99% để nhìn rõ phần đông."),
-    "reports/figures/association_rules_support_lift.png": fig("mining.py", "ax.scatter(rules_df['support']", 1, "Mỗi điểm là một luật: trục ngang support, trục dọc lift. Luật lift cao thường có support thấp."),
-    "reports/figures/daily_quantity_anomalies.png": fig("mining.py", "ax.plot(anomalies['Date'], anomalies['TotalQuantity']", 4, "Tổng lượng bán theo ngày; chấm đỏ = QuantityAnomaly."),
-    "reports/figures/daily_revenue_anomalies.png": fig("mining.py", "ax.plot(anomalies['Date'], anomalies['TotalRevenue']", 4, "Doanh thu theo ngày; chấm đỏ = RevenueAnomaly."),
-    "reports/figures/cluster_selection.png": fig("clustering.py", "axes[0].plot(ks", 6, "Trái: Elbow (inertia theo k). Phải: Silhouette theo k."),
-    "reports/figures/demand_forecast_test.png": fig("modeling.py", "plot_daily=", 2, "Tổng lượng bán thật vs tổng dự báo của mọi mã, theo từng ngày test."),
+    "reports/figures/association_rules_support_lift.png": fig("mining.py", '        ax.scatter(rules_df["support"]', 1, "Mỗi điểm là một luật: trục ngang support, trục dọc lift. Luật lift cao thường có support thấp."),
+    "reports/figures/daily_quantity_anomalies.png": fig("mining.py", '    ax.plot(anomalies["Date"], anomalies["TotalQuantity"]', 4, "Tổng lượng bán theo ngày; chấm đỏ = QuantityAnomaly."),
+    "reports/figures/daily_revenue_anomalies.png": fig("mining.py", '    ax.plot(anomalies["Date"], anomalies["TotalRevenue"]', 4, "Doanh thu theo ngày; chấm đỏ = RevenueAnomaly."),
+    "reports/figures/cluster_selection.png": fig("clustering.py", '    axes[0].plot(cluster_counts', 6, "Trái: Elbow (inertia theo k). Phải: Silhouette theo k."),
+    "reports/figures/demand_forecast_test.png": fig("modeling.py", '    plot_daily = out.groupby', 2, "Tổng lượng bán thật vs tổng dự báo của mọi mã, theo từng ngày test."),
     "reports/figures/weekly_model_comparison.png": fig("weekly_forecasting.py", "fig, axes = plt.subplots(1, 3, figsize=(16", 18, "WAPE, R², MAE test của từng phương pháp tuần."),
     "reports/figures/intermittent_models_comparison.png": fig("intermittent_models.py", "fig, axes = plt.subplots(1, 3, figsize=(15", 18, "WAPE, MAE, RMSE test của Croston, SBA, TSB, TwoStageDemand, Lag-1."),
     "reports/figures/inventory_cost_scenarios.png": fig("inventory_cost.py", "fig, axes = plt.subplots(2, 2", 13, "Tổng chi phí từng phương án ở 4 kịch bản; cột viền đen = rẻ nhất."),

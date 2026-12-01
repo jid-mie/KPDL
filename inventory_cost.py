@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from forecast_console import step
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -84,179 +85,32 @@ def calculate_inventory_cost(
     }
 
 
-def main():
-    REPORT_DIR.mkdir(exist_ok=True, parents=True)
-    FIGURE_DIR.mkdir(exist_ok=True, parents=True)
+def select_stock_policy(cond_quantiles, p_val, p_test, y_val, cu, co):
+    """Chọn phân vị, ngưỡng và hệ số nhập hàng theo chi phí validation."""
+    best_val_cost = float("inf")
+    best_policy = None
+    best_test_pred = None
 
-    print("Loading train, val, and test splits...")
-    train_df = pd.read_parquet(DATA_MODEL / "train.parquet")
-    val_df = pd.read_parquet(DATA_MODEL / "val.parquet")
-    test_df = pd.read_parquet(DATA_MODEL / "test.parquet")
+    for quantile, (validation_quantity, test_quantity) in cond_quantiles.items():
+        for threshold in np.arange(0.10, 0.85, 0.05):
+            for scale in (0.5, 0.75, 1.0, 1.25):
+                stock = (p_val >= threshold) * (validation_quantity * scale)
+                shortage = np.maximum(0.0, y_val - stock)
+                surplus = np.maximum(0.0, stock - y_val)
+                cost = float(np.sum(cu * shortage + co * surplus))
+                if cost < best_val_cost:
+                    best_val_cost = cost
+                    best_policy = {
+                        "conditional_quantile": quantile,
+                        "prob_threshold": round(float(threshold), 2),
+                        "scale": scale,
+                    }
+                    best_test_pred = (p_test >= threshold) * (test_quantity * scale)
+    return best_policy, best_test_pred
 
-    pred_df, daily_report = read_aligned_predictions(
-        PRED_DIR / "test_predictions.parquet", REPORT_DIR / "modeling_report.json", DATA_MODEL,
-        test_df, "PredictedDemand", "modeling.py",
-    )
-    daily_model = daily_report["selected_model"]
-    y_val = val_df["DailyDemand"].to_numpy(dtype=np.float64)
-    y_test = test_df["DailyDemand"].to_numpy(dtype=np.float64)
-    daily_pred = pred_df["PredictedDemand"].to_numpy(dtype=np.float64)
-    lag1_pred = np.maximum(0.0, test_df["Lag_1"].fillna(0.0).to_numpy(dtype=np.float64))
 
-    intermittent_file = PRED_DIR / "intermittent_test_predictions.parquet"
-    tsb_pred = None
-    if intermittent_file.exists():
-        inter_df, _ = read_aligned_predictions(
-            intermittent_file, REPORT_DIR / "intermittent_models_report.json", DATA_MODEL,
-            test_df, "TSB_Pred", "intermittent_models.py",
-        )
-        tsb_pred = inter_df["TSB_Pred"].to_numpy(dtype=np.float64)
-    else:
-        print("TSB predictions unavailable. Run intermittent_models.py to include TSB.")
-
-    scenarios = {
-        "Balanced (Cu=1.0, Co=1.0)": {
-            "Cu": 1.0,
-            "Co": 1.0,
-            "desc": "Symmetrical baseline (equivalent to sum of absolute error, tau*=0.50)",
-        },
-        "Retail Standard (Cu=3.0, Co=1.0)": {
-            "Cu": 3.0,
-            "Co": 1.0,
-            "desc": "Standard retail margin (Stockout 3x more costly than holding, tau*=0.75)",
-        },
-        "Premium / High Loyalty (Cu=9.0, Co=1.0)": {
-            "Cu": 9.0,
-            "Co": 1.0,
-            "desc": "High goodwill penalty for stockout (tau*=0.90)",
-        },
-        "High Holding Cost (Cu=1.0, Co=2.0)": {
-            "Cu": 1.0,
-            "Co": 2.0,
-            "desc": "Bulky / fragile inventory with steep warehousing costs (tau*=0.333)",
-        },
-    }
-
-    train_clean = train_df.dropna(subset=["Lag_1"]).copy()
-    if len(train_clean) > 250_000:
-        train_clean = train_clean.sample(n=250_000, random_state=42).sort_index()
-
-    features = [c for c in train_clean.columns if c not in DROP and c in val_df.columns and c in test_df.columns]
-    cat = [c for c in ["ProductCluster"] if c in features]
-    numeric = [c for c in features if c not in cat]
-
-    transformer = ColumnTransformer([
-        ("num", make_pipeline(SimpleImputer(strategy="median"), StandardScaler()), numeric),
-        ("cat", make_pipeline(SimpleImputer(strategy="most_frequent"), OneHotEncoder(handle_unknown="ignore")), cat),
-    ], remainder="drop")
-
-    X_train = train_clean[features]
-    y_train = train_clean["DailyDemand"].to_numpy(dtype=np.float64)
-    X_val = val_df[features]
-    X_test = test_df[features]
-
-    print("1. Training Unconditional Quantile Regressors (tau=0.75, tau=0.90)...")
-    q75_pipe = make_pipeline(
-        clone(transformer),
-        HistGradientBoostingRegressor(loss="quantile", quantile=0.75, max_iter=150, max_leaf_nodes=31, l2_regularization=2.0, random_state=42),
-    )
-    q75_pipe.fit(X_train, y_train)
-    q75_test_pred = np.maximum(0.0, q75_pipe.predict(X_test))
-
-    q90_pipe = make_pipeline(
-        clone(transformer),
-        HistGradientBoostingRegressor(loss="quantile", quantile=0.90, max_iter=150, max_leaf_nodes=31, l2_regularization=2.0, random_state=42),
-    )
-    q90_pipe.fit(X_train, y_train)
-    q90_test_pred = np.maximum(0.0, q90_pipe.predict(X_test))
-
-    print("2. Training Hurdle Newsvendor components (Sale Classifier + Positive Conditional Quantiles)...")
-    clf_pipe = make_pipeline(
-        clone(transformer),
-        HistGradientBoostingClassifier(max_iter=180, max_leaf_nodes=31, l2_regularization=2.0, random_state=42),
-    )
-    clf_pipe.fit(X_train, (y_train > 0).astype(int))
-    p_val = clf_pipe.predict_proba(X_val)[:, 1]
-    p_test = clf_pipe.predict_proba(X_test)[:, 1]
-
-    pos_train = train_clean[train_clean["DailyDemand"] > 0]
-    X_pos_train = pos_train[features]
-    y_pos_train = pos_train["DailyDemand"].to_numpy(dtype=np.float64)
-
-    cond_quantiles = {}
-    for q in (0.50, 0.75, 0.90):
-        reg = make_pipeline(
-            clone(transformer),
-            HistGradientBoostingRegressor(loss="quantile", quantile=q, max_iter=200, max_leaf_nodes=31, l2_regularization=2.0, random_state=42),
-        )
-        reg.fit(X_pos_train, y_pos_train)
-        cond_quantiles[q] = (
-            np.maximum(0.0, reg.predict(X_val)),
-            np.maximum(0.0, reg.predict(X_test)),
-        )
-
-    cost_results = {}
-    hurdle_tuning_details = {}
-
-    for s_name, s_cfg in scenarios.items():
-        cu, co = s_cfg["Cu"], s_cfg["Co"]
-        # Tune Hurdle Newsvendor policy on validation split to minimize exact (Cu, Co) loss
-        best_val_cost = float("inf")
-        best_policy = None
-        best_test_pred = None
-
-        for q, (val_q_hat, test_q_hat) in cond_quantiles.items():
-            for th in np.arange(0.10, 0.85, 0.05):
-                for scale in (0.5, 0.75, 1.0, 1.25):
-                    cand_val = (p_val >= th) * (val_q_hat * scale)
-                    c_val = float(np.sum(cu * np.maximum(0.0, y_val - cand_val) + co * np.maximum(0.0, cand_val - y_val)))
-                    if c_val < best_val_cost:
-                        best_val_cost = c_val
-                        best_policy = {"conditional_quantile": q, "prob_threshold": round(float(th), 2), "scale": scale}
-                        best_test_pred = (p_test >= th) * (test_q_hat * scale)
-
-        hurdle_tuning_details[s_name] = best_policy
-
-        models_for_scenario = {
-            "Lag1_Baseline": lag1_pred,
-            daily_model: daily_pred,
-            "Quantile_0.75": q75_test_pred,
-            "Quantile_0.90": q90_test_pred,
-            "Hurdle_Newsvendor_Opt": best_test_pred,
-        }
-        if tsb_pred is not None:
-            models_for_scenario["TSB"] = tsb_pred
-
-        cost_results[s_name] = {
-            m_name: calculate_inventory_cost(y_test, m_pred, cu, co)
-            for m_name, m_pred in models_for_scenario.items()
-        }
-
-    cheapest_models = {
-        scenario: min(results, key=lambda name: results[name]["total_cost"])
-        for scenario, results in cost_results.items()
-    }
-    report = {
-        "description": "Inventory cost simulation under assumed asymmetric costs",
-        "daily_reference_model": daily_model,
-        "tsb_included": tsb_pred is not None,
-        "test_rows": len(test_df),
-        "scenarios_definition": scenarios,
-        "hurdle_newsvendor_validation_policies": hurdle_tuning_details,
-        "evaluation_results": cost_results,
-        "lowest_test_cost_model_by_scenario": cheapest_models,
-        "key_insights": [
-            f"{scenario}: {name} had the lowest simulated test cost, "
-            f"{cost_results[scenario][name]['total_cost']:,.2f} cost units."
-            for scenario, name in cheapest_models.items()
-        ],
-    }
-
-    report_path = REPORT_DIR / "inventory_cost_report.json"
-    with open(report_path, "w") as f:
-        json.dump(report, f, indent=2)
-    print(f"Inventory cost report saved to {report_path}")
-
+def plot_inventory_results(scenarios, daily_model, cost_results):
+    """Vẽ chi phí và tỷ lệ đáp ứng của các phương án nhập hàng."""
     scenario_keys = list(scenarios.keys())
     m_keys = ["Lag1_Baseline", "TSB", daily_model, "Quantile_0.75", "Quantile_0.90", "Hurdle_Newsvendor_Opt"]
     m_keys = [m for m in m_keys if m in cost_results[scenario_keys[0]]]
@@ -304,7 +158,181 @@ def main():
     tradeoff_path = FIGURE_DIR / "service_level_tradeoff.png"
     plt.savefig(tradeoff_path, dpi=180)
     plt.close()
-    print("Done.")
+
+
+
+def main():
+    print("MÔ PHỎNG CHI PHÍ TỒN KHO", flush=True)
+    REPORT_DIR.mkdir(exist_ok=True, parents=True)
+    FIGURE_DIR.mkdir(exist_ok=True, parents=True)
+
+    step(1, 5, "Đọc dữ liệu và kiểm tra dự báo đầu vào")
+    train_df = pd.read_parquet(DATA_MODEL / "train.parquet")
+    val_df = pd.read_parquet(DATA_MODEL / "val.parquet")
+    test_df = pd.read_parquet(DATA_MODEL / "test.parquet")
+
+    pred_df, daily_report = read_aligned_predictions(
+        PRED_DIR / "test_predictions.parquet", REPORT_DIR / "modeling_report.json", DATA_MODEL,
+        test_df, "PredictedDemand", "modeling.py",
+    )
+    daily_model = daily_report["selected_model"]
+    y_val = val_df["DailyDemand"].to_numpy(dtype=np.float64)
+    y_test = test_df["DailyDemand"].to_numpy(dtype=np.float64)
+    daily_pred = pred_df["PredictedDemand"].to_numpy(dtype=np.float64)
+    lag1_pred = np.maximum(0.0, test_df["Lag_1"].fillna(0.0).to_numpy(dtype=np.float64))
+
+    intermittent_file = PRED_DIR / "intermittent_test_predictions.parquet"
+    tsb_pred = None
+    if intermittent_file.exists():
+        inter_df, _ = read_aligned_predictions(
+            intermittent_file, REPORT_DIR / "intermittent_models_report.json", DATA_MODEL,
+            test_df, "TSB_Pred", "intermittent_models.py",
+        )
+        tsb_pred = inter_df["TSB_Pred"].to_numpy(dtype=np.float64)
+    else:
+        print("    Chưa có dự báo TSB. Chạy intermittent_models.py để thêm phương án này.")
+
+    scenarios = {
+        "Balanced (Cu=1.0, Co=1.0)": {
+            "Cu": 1.0,
+            "Co": 1.0,
+            "desc": "Symmetrical baseline (equivalent to sum of absolute error, tau*=0.50)",
+        },
+        "Retail Standard (Cu=3.0, Co=1.0)": {
+            "Cu": 3.0,
+            "Co": 1.0,
+            "desc": "Standard retail margin (Stockout 3x more costly than holding, tau*=0.75)",
+        },
+        "Premium / High Loyalty (Cu=9.0, Co=1.0)": {
+            "Cu": 9.0,
+            "Co": 1.0,
+            "desc": "High goodwill penalty for stockout (tau*=0.90)",
+        },
+        "High Holding Cost (Cu=1.0, Co=2.0)": {
+            "Cu": 1.0,
+            "Co": 2.0,
+            "desc": "Bulky / fragile inventory with steep warehousing costs (tau*=0.333)",
+        },
+    }
+
+    train_clean = train_df.dropna(subset=["Lag_1"]).copy()
+    if len(train_clean) > 250_000:
+        train_clean = train_clean.sample(n=250_000, random_state=42).sort_index()
+
+    features = [c for c in train_clean.columns if c not in DROP and c in val_df.columns and c in test_df.columns]
+    cat = [c for c in ["ProductCluster"] if c in features]
+    numeric = [c for c in features if c not in cat]
+
+    transformer = ColumnTransformer([
+        ("num", make_pipeline(SimpleImputer(strategy="median"), StandardScaler()), numeric),
+        ("cat", make_pipeline(SimpleImputer(strategy="most_frequent"), OneHotEncoder(handle_unknown="ignore")), cat),
+    ], remainder="drop")
+
+    X_train = train_clean[features]
+    y_train = train_clean["DailyDemand"].to_numpy(dtype=np.float64)
+    X_val = val_df[features]
+    X_test = test_df[features]
+
+    step(2, 5, "Huấn luyện mô hình phân vị 75% và 90%")
+    q75_pipe = make_pipeline(
+        clone(transformer),
+        HistGradientBoostingRegressor(loss="quantile", quantile=0.75, max_iter=150, max_leaf_nodes=31, l2_regularization=2.0, random_state=42),
+    )
+    q75_pipe.fit(X_train, y_train)
+    q75_test_pred = np.maximum(0.0, q75_pipe.predict(X_test))
+
+    q90_pipe = make_pipeline(
+        clone(transformer),
+        HistGradientBoostingRegressor(loss="quantile", quantile=0.90, max_iter=150, max_leaf_nodes=31, l2_regularization=2.0, random_state=42),
+    )
+    q90_pipe.fit(X_train, y_train)
+    q90_test_pred = np.maximum(0.0, q90_pipe.predict(X_test))
+
+    step(3, 5, "Học khả năng có bán và lượng hàng cần chuẩn bị khi có bán")
+    clf_pipe = make_pipeline(
+        clone(transformer),
+        HistGradientBoostingClassifier(max_iter=180, max_leaf_nodes=31, l2_regularization=2.0, random_state=42),
+    )
+    clf_pipe.fit(X_train, (y_train > 0).astype(int))
+    p_val = clf_pipe.predict_proba(X_val)[:, 1]
+    p_test = clf_pipe.predict_proba(X_test)[:, 1]
+
+    pos_train = train_clean[train_clean["DailyDemand"] > 0]
+    X_pos_train = pos_train[features]
+    y_pos_train = pos_train["DailyDemand"].to_numpy(dtype=np.float64)
+
+    cond_quantiles = {}
+    for q in (0.50, 0.75, 0.90):
+        reg = make_pipeline(
+            clone(transformer),
+            HistGradientBoostingRegressor(loss="quantile", quantile=q, max_iter=200, max_leaf_nodes=31, l2_regularization=2.0, random_state=42),
+        )
+        reg.fit(X_pos_train, y_pos_train)
+        cond_quantiles[q] = (
+            np.maximum(0.0, reg.predict(X_val)),
+            np.maximum(0.0, reg.predict(X_test)),
+        )
+
+    cost_results = {}
+    hurdle_tuning_details = {}
+
+    step(4, 5, "Thử chính sách nhập hàng và đánh giá chi phí theo kịch bản")
+    for s_name, s_cfg in scenarios.items():
+        print(f"    Đang tính {s_name}", flush=True)
+        cu, co = s_cfg["Cu"], s_cfg["Co"]
+        best_policy, best_test_pred = select_stock_policy(
+            cond_quantiles, p_val, p_test, y_val, cu, co
+        )
+
+        hurdle_tuning_details[s_name] = best_policy
+
+        models_for_scenario = {
+            "Lag1_Baseline": lag1_pred,
+            daily_model: daily_pred,
+            "Quantile_0.75": q75_test_pred,
+            "Quantile_0.90": q90_test_pred,
+            "Hurdle_Newsvendor_Opt": best_test_pred,
+        }
+        if tsb_pred is not None:
+            models_for_scenario["TSB"] = tsb_pred
+
+        cost_results[s_name] = {
+            m_name: calculate_inventory_cost(y_test, m_pred, cu, co)
+            for m_name, m_pred in models_for_scenario.items()
+        }
+
+    cheapest_models = {
+        scenario: min(results, key=lambda name: results[name]["total_cost"])
+        for scenario, results in cost_results.items()
+    }
+    report = {
+        "description": "Inventory cost simulation under assumed asymmetric costs",
+        "daily_reference_model": daily_model,
+        "tsb_included": tsb_pred is not None,
+        "test_rows": len(test_df),
+        "scenarios_definition": scenarios,
+        "hurdle_newsvendor_validation_policies": hurdle_tuning_details,
+        "evaluation_results": cost_results,
+        "lowest_test_cost_model_by_scenario": cheapest_models,
+        "key_insights": [
+            f"{scenario}: {name} had the lowest simulated test cost, "
+            f"{cost_results[scenario][name]['total_cost']:,.2f} cost units."
+            for scenario, name in cheapest_models.items()
+        ],
+    }
+
+    step(5, 5, "Lưu báo cáo và vẽ biểu đồ chi phí")
+    report_path = REPORT_DIR / "inventory_cost_report.json"
+    with open(report_path, "w") as f:
+        json.dump(report, f, indent=2)
+
+    plot_inventory_results(scenarios, daily_model, cost_results)
+    print("\nKẾT QUẢ TEST · Phương án có chi phí mô phỏng thấp nhất")
+    for scenario, model in cheapest_models.items():
+        result = cost_results[scenario][model]
+        print(f"  {scenario} → {model}")
+        print(f"    Chi phí {result['total_cost']:,.2f} | Đáp ứng {result['volume_fill_rate_pct']:.2f}% lượng bán")
+    print(f"Báo cáo: {report_path}")
 
 
 if __name__ == "__main__":
