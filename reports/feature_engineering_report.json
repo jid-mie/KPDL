@@ -8,11 +8,6 @@
     "rows_after": 2415052,
     "min_active_days_threshold": 10
   },
-  "outlier_detection": {
-    "method": "per-product IQR (Q3 + 1.5 × IQR) on positive demand",
-    "outlier_rows": 38529,
-    "outlier_pct": 1.5954
-  },
   "split": {
     "train": {
       "rows": 1192820,
@@ -69,34 +64,30 @@
     }
   },
   "feature_columns": [
+    "Year",
+    "Month",
     "Day",
     "DayOfWeek",
-    "DaysSinceLastSale",
-    "InvoiceCountLag_1",
+    "WeekOfYear",
     "IsHoliday",
     "Lag_1",
+    "Lag_7",
     "Lag_14",
     "Lag_28",
-    "Lag_7",
-    "Month",
-    "PriceChange",
-    "PriceLag_1",
+    "RollingMean_7",
     "RollingMean_14",
     "RollingMean_28",
-    "RollingMean_7",
-    "RollingStd_28",
     "RollingSum_7",
-    "WeekOfYear",
-    "Year"
+    "RollingStd_28",
+    "DaysSinceLastSale",
+    "PriceLag_1",
+    "PriceChange",
+    "InvoiceCountLag_1"
   ],
   "holiday_source": "holidays.UK",
   "notes": [
     "All lag and rolling features use shift(≥1) to prevent data leakage.",
-    "Full-training product aggregates and cluster labels are descriptive and excluded from forecasting predictors.",
-    "UnitPrice is forward-filled across zero-sale days before computing price features.",
-    "DailyDemand_Log uses log1p(x) = ln(1+x) to handle zero demand.",
-    "ProductCluster is fitted from training-only product aggregates.",
-    "Contemporaneous UnitPrice and InvoiceCount are retained for reporting but excluded from forecasting predictors.",
-    "Target-derived transformations and outlier flags are excluded from model feature_columns."
+    "UnitPrice is null on zero-sale days (no sale, no price); it is forward-filled before computing price features.",
+    "Contemporaneous UnitPrice and InvoiceCount are kept as source data but are not model features."
   ]
 }

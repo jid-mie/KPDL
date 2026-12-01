@@ -9,7 +9,6 @@ from itertools import combinations
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
-from sklearn.ensemble import IsolationForest
 
 from preprocess import is_merchandise_code
 
@@ -150,16 +149,6 @@ def detect_anomalies(clean: pd.DataFrame):
     ]:
         ratio = daily[value_column] / daily[baseline_column].replace(0, np.nan)
         daily[flag_column] = ((ratio >= 3.0) | (ratio <= 0.33)).fillna(False)
-    # log1p giảm chênh lệch thang đo của các tín hiệu tổng hợp.
-    # Isolation Forest học trên toàn kỳ để khám phá bất thường trong lịch sử.
-    # contamination=0.02 đặt tỷ lệ bất thường kỳ vọng khoảng 2%.
-    anomaly_features = np.log1p(
-        daily[["TotalQuantity", "TotalRevenue", "InvoiceCount"]].clip(lower=0)
-    )
-    labels = IsolationForest(contamination=0.02, random_state=42).fit_predict(
-        anomaly_features
-    )
-    daily["IsolationForestAnomaly"] = labels == -1
     # Ở cấp sản phẩm, xét giao dịch hàng hóa và lưu cờ để truy vết.
     product = transactions[is_merchandise_code(transactions["StockCode"])]
     product_daily = product.groupby(["StockCode", "Date"], as_index=False).agg(
@@ -183,10 +172,6 @@ def detect_anomalies(clean: pd.DataFrame):
         .transform(_robust_positive_flags)
         .fillna(False)
     )
-    product_daily["AnomalyMethod"] = (
-        "positive demand; trailing 90 positive-sale observations; upper Tukey fence Q3+1.5*IQR; minimum 12 prior positive observations"
-    )
-    product_daily.to_parquet(OUT / "product_demand_anomalies.parquet", index=False)
     daily.attrs["product_demand_anomalies"] = int(product_daily.DemandAnomaly.sum())
     daily.attrs["product_demand_anomaly_frame"] = product_daily
     return daily
@@ -258,7 +243,6 @@ def main():
         "product_scope": "merchandise transactions only",
         "quantity_rule_anomalies": int(anomalies["QuantityAnomaly"].sum()),
         "revenue_rule_anomalies": int(anomalies["RevenueAnomaly"].sum()),
-        "isolation_forest_anomalies": int(anomalies["IsolationForestAnomaly"].sum()),
         "product_demand_anomalies": product_anomaly_count,
         "product_demand_positive_rows": product_positive_count,
         "product_demand_anomaly_pct_of_positive_days": round(
@@ -269,7 +253,7 @@ def main():
         ]
         .assign(Date=lambda d: d.Date.dt.strftime("%Y-%m-%d"))
         .to_dict("records"),
-        "threshold": "Aggregate series: trailing 28 observed transaction days, shifted by one observation; ratio >=3 or <=0.33. Product series: only positive demand can be flagged, trailing 90 positive-sale observations, upper fence Q3+1.5*IQR, at least 12 prior positive observations. IsolationForest contamination=2% is exploratory.",
+        "threshold": "Aggregate series: trailing 28 observed transaction days, shifted by one observation; ratio >=3 or <=0.33. Product series: only positive demand can be flagged, trailing 90 positive-sale observations, upper fence Q3+1.5*IQR, at least 12 prior positive observations.",
     }
     (OUT / "anomaly_report.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
@@ -310,7 +294,11 @@ def main():
     plt.close(fig)
     print(
         json.dumps(
-            {"rules": len(rules), "anomaly_days": report["isolation_forest_anomalies"]},
+            {
+                "rules": len(rules),
+                "quantity_anomaly_days": report["quantity_rule_anomalies"],
+                "revenue_anomaly_days": report["revenue_rule_anomalies"],
+            },
             indent=2,
         )
     )

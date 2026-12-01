@@ -28,9 +28,9 @@ from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostingRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.preprocessing import StandardScaler
 
-from modeling import DROP
+from feature_engineering import FEATURES
 from prediction_artifacts import read_aligned_predictions
 
 ROOT = Path(__file__).resolve().parent
@@ -219,13 +219,9 @@ def main():
     if len(train_clean) > 250_000:
         train_clean = train_clean.sample(n=250_000, random_state=42).sort_index()
 
-    features = [c for c in train_clean.columns if c not in DROP and c in val_df.columns and c in test_df.columns]
-    cat = [c for c in ["ProductCluster"] if c in features]
-    numeric = [c for c in features if c not in cat]
-
+    features = list(FEATURES)
     transformer = ColumnTransformer([
-        ("num", make_pipeline(SimpleImputer(strategy="median"), StandardScaler()), numeric),
-        ("cat", make_pipeline(SimpleImputer(strategy="most_frequent"), OneHotEncoder(handle_unknown="ignore")), cat),
+        ("num", make_pipeline(SimpleImputer(strategy="median"), StandardScaler()), features),
     ], remainder="drop")
 
     X_train = train_clean[features]

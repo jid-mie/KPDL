@@ -1,11 +1,9 @@
-"""Croston, SBA (Syntetos-Boylan Approximation), and TSB (Teunter-Syntetos-Babai)
-intermittent demand forecasting models.
+"""Croston and TSB (Teunter-Syntetos-Babai) intermittent demand forecasting models.
 
 Evaluated on the modeling cohort from the chronological splits of Online Retail II.
 Outputs:
   - data/model/predictions/intermittent_test_predictions.parquet
   - reports/intermittent_models_report.json
-  - reports/intermittent_predictions_sample.csv
   - reports/figures/intermittent_models_comparison.png
 """
 
@@ -31,23 +29,18 @@ VAL_END = pd.Timestamp("2011-02-28")
 TEST_START = pd.Timestamp("2011-03-01")
 
 
-def croston_forecast(series: np.ndarray, alpha: float = 0.1, sba: bool = False) -> np.ndarray:
-    """Croston (1972) and Syntetos-Boylan Approximation (SBA, 2001) for intermittent demand.
-
-    When sba=True, applies the bias-correction factor (1 - alpha / 2) proven by
-    Syntetos & Boylan (2001) to correct Croston's positive inversion bias E[z/p] != E[z]/E[p].
-    """
+def croston_forecast(series: np.ndarray, alpha: float = 0.1) -> np.ndarray:
+    """Croston (1972): làm mượt lượng bán dương z và khoảng cách giữa hai lần bán p; dự báo = z / p."""
     n = len(series)
     forecast = np.zeros(n, dtype=np.float64)
     nz_indices = np.where(series > 0)[0]
     if len(nz_indices) == 0:
         return forecast
 
-    bias_factor = (1.0 - alpha / 2.0) if sba else 1.0
     first_nz = nz_indices[0]
     z = float(series[first_nz])
     p = float(first_nz + 1)
-    q = bias_factor * (z / p)
+    q = z / p
 
     t_prev = first_nz
     for t in range(first_nz + 1, n):
@@ -56,7 +49,7 @@ def croston_forecast(series: np.ndarray, alpha: float = 0.1, sba: bool = False) 
         if y_t > 0:
             z = alpha * y_t + (1.0 - alpha) * z
             p = alpha * float(t - t_prev) + (1.0 - alpha) * p
-            q = bias_factor * (z / p) if p > 0 else 0.0
+            q = z / p if p > 0 else 0.0
             t_prev = t
     return forecast
 
@@ -105,14 +98,14 @@ def evaluate_predictions(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, fl
     }
 
 
-def select_croston_alpha(grouped_series, val_slices, actual, alpha_grid, *, sba):
-    """Thử từng alpha cho Croston hoặc SBA và giữ WAPE validation thấp nhất."""
+def select_croston_alpha(grouped_series, val_slices, actual, alpha_grid):
+    """Thử từng alpha cho Croston và giữ WAPE validation thấp nhất."""
     best_alpha = alpha_grid[0]
     best_wape = float("inf")
     for alpha in alpha_grid:
         predictions = []
         for demand, validation_days in zip(grouped_series, val_slices):
-            forecast = croston_forecast(demand, alpha=alpha, sba=sba)
+            forecast = croston_forecast(demand, alpha=alpha)
             predictions.append(forecast[validation_days])
         score = evaluate_predictions(actual, np.concatenate(predictions))["WAPE"]
         if score < best_wape:
@@ -211,11 +204,7 @@ def main():
 
     print("    Đang thử alpha cho Croston", flush=True)
     best_croston_alpha, best_croston_wape = select_croston_alpha(
-        grouped_series, val_slices, y_val_actual, alpha_grid, sba=False
-    )
-    print("    Đang thử alpha cho SBA", flush=True)
-    best_sba_alpha, best_sba_wape = select_croston_alpha(
-        grouped_series, val_slices, y_val_actual, alpha_grid, sba=True
+        grouped_series, val_slices, y_val_actual, alpha_grid
     )
 
     print("    Đang thử các cặp alpha và beta cho TSB", flush=True)
@@ -230,22 +219,18 @@ def main():
                 best_tsb_params = (a, b)
 
     print(f"    Croston · alpha = {best_croston_alpha} (WAPE validation: {best_croston_wape:.2%})")
-    print(f"    SBA · alpha = {best_sba_alpha} (WAPE validation: {best_sba_wape:.2%})")
     print(f"    TSB · alpha={best_tsb_params[0]}, beta={best_tsb_params[1]} (WAPE validation: {best_tsb_wape:.2%})")
 
     step(3, 3, "Chấm dự báo trên test và ghi kết quả")
-    y_croston_test = np.concatenate([croston_forecast(s, alpha=best_croston_alpha, sba=False)[m] for s, m in zip(grouped_series, test_slices)])
-    y_sba_test = np.concatenate([croston_forecast(s, alpha=best_sba_alpha, sba=True)[m] for s, m in zip(grouped_series, test_slices)])
+    y_croston_test = np.concatenate([croston_forecast(s, alpha=best_croston_alpha)[m] for s, m in zip(grouped_series, test_slices)])
     y_tsb_test = np.concatenate([tsb_forecast(s, alpha=best_tsb_params[0], beta=best_tsb_params[1])[m] for s, m in zip(grouped_series, test_slices)])
 
     croston_test_metrics = evaluate_predictions(y_test_actual, y_croston_test)
-    sba_test_metrics = evaluate_predictions(y_test_actual, y_sba_test)
     tsb_test_metrics = evaluate_predictions(y_test_actual, y_tsb_test)
 
     # Save aligned test predictions for downstream inventory cost evaluation
     test_aligned = daily_df.loc[daily_df["Date"] >= TEST_START, ["StockCode", "Date", "DailyDemand"]].copy()
     test_aligned["Croston_Pred"] = y_croston_test
-    test_aligned["SBA_Pred"] = y_sba_test
     test_aligned["TSB_Pred"] = y_tsb_test
     if not test_aligned[KEYS + ["DailyDemand"]].reset_index(drop=True).equals(
         test_df.sort_values(KEYS).reset_index(drop=True)
@@ -255,29 +240,25 @@ def main():
     test_aligned.to_parquet(prediction_path, index=False)
 
     report = {
-        "description": "Croston, SBA, and TSB intermittent demand models benchmark (one-step-ahead rolling update)",
+        "description": "Croston and TSB intermittent demand models benchmark (one-step-ahead rolling update)",
         "evaluation_mode": "one_step_ahead_rolling",
         "daily_reference_model": daily_model,
         "prediction_artifact": prediction_artifact(prediction_path, DATA_MODEL),
         "best_hyperparameters": {
             "croston": {"alpha": best_croston_alpha},
-            "sba": {"alpha": best_sba_alpha, "bias_correction": round(1.0 - best_sba_alpha / 2.0, 4)},
             "tsb": {"alpha": best_tsb_params[0], "beta": best_tsb_params[1]},
         },
         "validation_wape": {
             "croston": best_croston_wape,
-            "sba": best_sba_wape,
             "tsb": best_tsb_wape,
         },
         "test_metrics": {
             "Croston": croston_test_metrics,
-            "SBA": sba_test_metrics,
             "TSB": tsb_test_metrics,
             **reference_metrics,
         },
         "discussion": [
             "Croston (1972) updates demand size and inter-demand interval only when positive sales occur, keeping forecasts flat during zero runs.",
-            "SBA (Syntetos-Boylan Approximation, 2001) multiplies Croston by (1 - alpha/2) to correct inversion bias, slightly reducing over-forecasting.",
             f"TSB updates the demand probability each day and achieved test WAPE {tsb_test_metrics['WAPE']:.5f}.",
         ],
     }
@@ -293,12 +274,6 @@ def main():
 
     plot_test_scores(report)
 
-    sample_df = test_aligned.head(1000).copy()
-    sample_df["Croston_Pred"] = sample_df["Croston_Pred"].round(3)
-    sample_df["SBA_Pred"] = sample_df["SBA_Pred"].round(3)
-    sample_df["TSB_Pred"] = sample_df["TSB_Pred"].round(3)
-    sample_path = REPORT_DIR / "intermittent_predictions_sample.csv"
-    sample_df.to_csv(sample_path, index=False)
     show_scores("KẾT QUẢ TEST · So sánh trên cùng sản phẩm và ngày", report["test_metrics"])
     print(f"Báo cáo: {report_path}")
 

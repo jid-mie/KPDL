@@ -5,8 +5,8 @@ Remediated for strict QA compliance:
   2. Strict non-overlapping 7-day weeks within each split (WeekEnd <= split end) — zero boundary leakage
      and no partial 5-day final week distortion.
   3. Zero future price leakage (.ffill() + shift(1) only; no .bfill() across splits).
-  4. Includes TwoStageWeekly (Hurdle) and L1 HistGradientBoosting alongside Ridge, RF, and XGBoost,
-     plus a rolling reference from the selected daily model, when available.
+  4. Compares TwoStageWeekly (Hurdle) with L1 HistGradientBoosting, two naive baselines (Lag-1W,
+     8-week mean) and a rolling reference from the selected daily model, when available.
 
 Outputs:
   - reports/weekly_modeling_report.json
@@ -23,13 +23,8 @@ import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.base import clone
-from sklearn.ensemble import (
-    HistGradientBoostingClassifier,
-    HistGradientBoostingRegressor,
-    RandomForestRegressor,
-)
+from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostingRegressor
 from sklearn.impute import SimpleImputer
-from sklearn.linear_model import Ridge
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from prediction_artifacts import KEYS, read_aligned_predictions
@@ -214,18 +209,10 @@ def evaluate_weekly_models(train_df, val_df, test_df):
         "sale_probability_threshold": best_th,
     }
 
+    # Mô hình một tầng để đối chứng với TwoStageWeekly.
     models = {
-        "Ridge": Ridge(alpha=10.0),
-        "RandomForest": RandomForestRegressor(n_estimators=80, min_samples_leaf=5, max_features=0.8, n_jobs=1, random_state=42),
         "HistGB_L1": HistGradientBoostingRegressor(loss="absolute_error", max_iter=250, max_leaf_nodes=31, l2_regularization=2.0, random_state=42),
-        "HistGB_L2": HistGradientBoostingRegressor(loss="squared_error", max_iter=200, max_leaf_nodes=31, l2_regularization=2.0, random_state=42),
     }
-
-    try:
-        from xgboost import XGBRegressor
-        models["XGBoost"] = XGBRegressor(n_estimators=200, max_depth=6, learning_rate=0.05, subsample=0.8, colsample_bytree=0.8, n_jobs=1, random_state=42)
-    except ImportError:
-        pass
 
     for name, est in models.items():
         print(f"    Đang học {name}", flush=True)
@@ -269,6 +256,8 @@ def plot_weekly_scores(results):
     axes[2].set_ylabel("MAE")
     axes[2].tick_params(axis="x", rotation=30)
 
+    for ax in axes:  # nhãn dài: xoay và neo mép phải để không đè lên nhau
+        plt.setp(ax.get_xticklabels(), ha="right", rotation_mode="anchor")
     plt.tight_layout()
     fig_path = FIGURE_DIR / "weekly_model_comparison.png"
     plt.savefig(fig_path, dpi=180)

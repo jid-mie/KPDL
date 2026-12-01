@@ -30,17 +30,17 @@
     {
       "model": "TwoStageDemand",
       "validation": {
-        "MAE": 2.87542,
-        "RMSE": 25.99368,
-        "WAPE": 0.93756,
-        "R2": 0.06396
+        "MAE": 2.87232,
+        "RMSE": 25.96289,
+        "WAPE": 0.93655,
+        "R2": 0.06618
       },
       "sale_probability_threshold": 0.75,
       "probabilistic_expected_demand_validation": {
-        "MAE": 3.1103,
-        "RMSE": 25.76711,
-        "WAPE": 1.01415,
-        "R2": 0.08021
+        "MAE": 3.10426,
+        "RMSE": 25.76295,
+        "WAPE": 1.01218,
+        "R2": 0.08051
       }
     },
     {
@@ -55,10 +55,10 @@
     {
       "model": "RandomForest",
       "validation": {
-        "MAE": 6.09277,
-        "RMSE": 30.16968,
-        "WAPE": 1.98661,
-        "R2": -0.26095
+        "MAE": 6.06941,
+        "RMSE": 29.94083,
+        "WAPE": 1.979,
+        "R2": -0.2419
       }
     },
     {
@@ -73,10 +73,10 @@
     {
       "model": "XGBoost",
       "validation": {
-        "MAE": 5.52316,
-        "RMSE": 34.18777,
-        "WAPE": 1.80089,
-        "R2": -0.6192
+        "MAE": 5.63096,
+        "RMSE": 35.2133,
+        "WAPE": 1.83603,
+        "R2": -0.7178
       }
     }
   ],
@@ -86,162 +86,162 @@
     {
       "threshold": 0.1,
       "metrics": {
-        "MAE": 3.99905,
-        "RMSE": 25.74262,
-        "WAPE": 1.30393,
-        "R2": 0.08196
+        "MAE": 3.98064,
+        "RMSE": 25.73153,
+        "WAPE": 1.29793,
+        "R2": 0.08275
       }
     },
     {
       "threshold": 0.15,
       "metrics": {
-        "MAE": 3.77211,
-        "RMSE": 25.72288,
-        "WAPE": 1.22993,
-        "R2": 0.08336
+        "MAE": 3.75427,
+        "RMSE": 25.71725,
+        "WAPE": 1.22412,
+        "R2": 0.08377
       }
     },
     {
       "threshold": 0.2,
       "metrics": {
-        "MAE": 3.59591,
-        "RMSE": 25.72373,
-        "WAPE": 1.17248,
-        "R2": 0.0833
+        "MAE": 3.57871,
+        "RMSE": 25.71021,
+        "WAPE": 1.16688,
+        "R2": 0.08427
       }
     },
     {
       "threshold": 0.25,
       "metrics": {
-        "MAE": 3.45011,
-        "RMSE": 25.72455,
-        "WAPE": 1.12494,
-        "R2": 0.08324
+        "MAE": 3.4364,
+        "RMSE": 25.71212,
+        "WAPE": 1.12047,
+        "R2": 0.08413
       }
     },
     {
       "threshold": 0.3,
       "metrics": {
-        "MAE": 3.32949,
-        "RMSE": 25.72403,
-        "WAPE": 1.08562,
-        "R2": 0.08328
+        "MAE": 3.31891,
+        "RMSE": 25.71515,
+        "WAPE": 1.08217,
+        "R2": 0.08391
       }
     },
     {
       "threshold": 0.35,
       "metrics": {
-        "MAE": 3.22547,
-        "RMSE": 25.73398,
-        "WAPE": 1.0517,
-        "R2": 0.08257
+        "MAE": 3.21961,
+        "RMSE": 25.72389,
+        "WAPE": 1.04979,
+        "R2": 0.08329
       }
     },
     {
       "threshold": 0.4,
       "metrics": {
-        "MAE": 3.13962,
-        "RMSE": 25.74361,
-        "WAPE": 1.02371,
-        "R2": 0.08189
+        "MAE": 3.13415,
+        "RMSE": 25.73358,
+        "WAPE": 1.02192,
+        "R2": 0.0826
       }
     },
     {
       "threshold": 0.45,
       "metrics": {
-        "MAE": 3.06778,
-        "RMSE": 25.75576,
-        "WAPE": 1.00028,
-        "R2": 0.08102
+        "MAE": 3.0655,
+        "RMSE": 25.74899,
+        "WAPE": 0.99954,
+        "R2": 0.0815
       }
     },
     {
       "threshold": 0.5,
       "metrics": {
-        "MAE": 3.0062,
-        "RMSE": 25.77358,
-        "WAPE": 0.9802,
-        "R2": 0.07975
+        "MAE": 3.00404,
+        "RMSE": 25.75861,
+        "WAPE": 0.9795,
+        "R2": 0.08082
       }
     },
     {
       "threshold": 0.55,
       "metrics": {
-        "MAE": 2.9565,
-        "RMSE": 25.79743,
-        "WAPE": 0.964,
-        "R2": 0.07804
+        "MAE": 2.95924,
+        "RMSE": 25.78874,
+        "WAPE": 0.96489,
+        "R2": 0.07866
       }
     },
     {
       "threshold": 0.6,
       "metrics": {
-        "MAE": 2.92557,
-        "RMSE": 25.83026,
-        "WAPE": 0.95391,
-        "R2": 0.0757
+        "MAE": 2.91951,
+        "RMSE": 25.82075,
+        "WAPE": 0.95194,
+        "R2": 0.07638
       }
     },
     {
       "threshold": 0.65,
       "metrics": {
-        "MAE": 2.8995,
-        "RMSE": 25.86531,
-        "WAPE": 0.94541,
-        "R2": 0.07318
+        "MAE": 2.89226,
+        "RMSE": 25.85701,
+        "WAPE": 0.94305,
+        "R2": 0.07378
       }
     },
     {
       "threshold": 0.7,
       "metrics": {
-        "MAE": 2.88317,
-        "RMSE": 25.91875,
-        "WAPE": 0.94009,
-        "R2": 0.06935
+        "MAE": 2.87995,
+        "RMSE": 25.90248,
+        "WAPE": 0.93904,
+        "R2": 0.07052
       }
     },
     {
       "threshold": 0.75,
       "metrics": {
-        "MAE": 2.87542,
-        "RMSE": 25.99368,
-        "WAPE": 0.93756,
-        "R2": 0.06396
+        "MAE": 2.87232,
+        "RMSE": 25.96289,
+        "WAPE": 0.93655,
+        "R2": 0.06618
       }
     },
     {
       "threshold": 0.8,
       "metrics": {
-        "MAE": 2.8791,
-        "RMSE": 26.06106,
-        "WAPE": 0.93876,
-        "R2": 0.0591
+        "MAE": 2.87294,
+        "RMSE": 26.06201,
+        "WAPE": 0.93675,
+        "R2": 0.05903
       }
     },
     {
       "threshold": 0.85,
       "metrics": {
-        "MAE": 2.89046,
-        "RMSE": 26.15972,
-        "WAPE": 0.94246,
-        "R2": 0.05197
+        "MAE": 2.88363,
+        "RMSE": 26.14435,
+        "WAPE": 0.94024,
+        "R2": 0.05308
       }
     },
     {
       "threshold": 0.9,
       "metrics": {
-        "MAE": 2.91443,
-        "RMSE": 26.27634,
-        "WAPE": 0.95028,
-        "R2": 0.04349
+        "MAE": 2.91009,
+        "RMSE": 26.27105,
+        "WAPE": 0.94887,
+        "R2": 0.04388
       }
     }
   ],
   "test_metrics": {
-    "MAE": 3.24325,
-    "RMSE": 25.24161,
-    "WAPE": 0.90032,
-    "R2": 0.10348
+    "MAE": 3.24388,
+    "RMSE": 25.27408,
+    "WAPE": 0.9005,
+    "R2": 0.10117
   },
   "zero_baseline_validation_metrics": {
     "MAE": 3.06691,
@@ -281,11 +281,11 @@
     "WAPE above 1 means aggregate absolute error is larger than aggregate actual demand."
   ],
   "prediction_artifact": {
-    "sha256": "d455f2cf6941fc7ab749d87d5b4f715624b1a820820836f0797ef19787fd0661",
+    "sha256": "1955f6cf80355448b061405d5f7f06edf0a1e3130794d0597a267e5c0b609722",
     "split_sha256": {
-      "train": "fc4584f2adc528804bf8ffae2ce751009eb169059e89668593e4df50deabe462",
-      "val": "5d9baad542894d81b94bb9948dc4534d1496dcb001ff885cd684ab749953ceef",
-      "test": "5f55bbb6e295d7168b7e8901fb55d456d8b189de3db4ba32b0913af7efb1e2bd"
+      "train": "c1a0b018d4432716d55a569e2077167e515c10c2f5b648df475362e3516738ce",
+      "val": "e38cdc4247bd1beea7dca7fa7494dfe9916292389d1ae37e0d45bacbd104a7a4",
+      "test": "c02a4e8b1427e40de13f375afe29a59fa179217ad52613a02b95be12d5d32b15"
     }
   }
 }

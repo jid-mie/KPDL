@@ -10,7 +10,8 @@ import matplotlib.pyplot as plt
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.pipeline import Pipeline, make_pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.preprocessing import StandardScaler
+from feature_engineering import FEATURES
 from sklearn.linear_model import LinearRegression
 from sklearn.ensemble import RandomForestRegressor, HistGradientBoostingRegressor
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
@@ -25,25 +26,6 @@ TARGET = "DailyDemand"
 # Đổi thành [0.60] để thử một ngưỡng cố định 60%.
 SALE_THRESHOLDS = np.arange(0.10, 0.91, 0.05)
 MAX_TRAIN_ROWS = 250_000
-# Loại biến đích, biến cùng ngày và thống kê có thể mang thông tin tương lai.
-DROP = {
-    TARGET,
-    "Date",
-    "StockCode",
-    "UnitPrice",
-    "InvoiceCount",
-    "DailyDemand_Log",
-    "DailyDemand_Sqrt",
-    "DailyDemand_Category",
-    "DailyDemand_Class",
-    "DailyDemand_IsHigh",
-    "IsOutlierDemand",
-    "ProductClusterName",
-    "TotalActiveDays",
-    "TotalQuantitySold",
-    "AvgUnitPrice",
-    "ProductCluster",
-}
 
 
 def train_two_stage(train, features, transformer):
@@ -172,31 +154,15 @@ def main():
     if len(train) > MAX_TRAIN_ROWS:
         train = train.sample(n=MAX_TRAIN_ROWS, random_state=42).sort_index()
         sampled = True
-    # Chỉ lấy đặc trưng được phép và cùng có trong cả ba tập.
-    features = [
-        c
-        for c in train.columns
-        if c not in DROP and c in val.columns and (c in test.columns)
-    ]
-    cat = [c for c in ["ProductCluster"] if c in features]
-    numeric = [c for c in features if c not in cat]
-    # Biến số được điền trung vị rồi chuẩn hóa.
-    # Biến phân loại được điền giá trị phổ biến rồi mã hóa one-hot.
-    # ProductCluster đang thuộc DROP nên nhánh phân loại có thể rỗng.
+    # 19 đặc trưng khai báo một lần trong feature_engineering.FEATURES.
+    features = list(FEATURES)
+    # Ô trống (đầu chuỗi, trước lần bán đầu tiên) được điền trung vị rồi chuẩn hóa.
     transformer = ColumnTransformer(
         [
             (
                 "num",
                 make_pipeline(SimpleImputer(strategy="median"), StandardScaler()),
-                numeric,
-            ),
-            (
-                "cat",
-                make_pipeline(
-                    SimpleImputer(strategy="most_frequent"),
-                    OneHotEncoder(handle_unknown="ignore"),
-                ),
-                cat,
+                features,
             ),
         ],
         remainder="drop",

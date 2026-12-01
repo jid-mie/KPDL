@@ -13,7 +13,7 @@ online_retail_II.xlsx
       │   ├─ clustering.py → hồ sơ K-Means trên tập train
       │   └─ modeling.py → chọn mô hình ngày và ghi dự báo test
       ├─ weekly_forecasting.py → mô hình dự báo đầu tuần và đối chứng rolling từ mô hình ngày
-      └─ intermittent_models.py → Croston, SBA và TSB
+      └─ intermittent_models.py → Croston và TSB
           └─ inventory_cost.py → mô phỏng chi phí từ dự báo ngày và TSB
 ```
 
@@ -117,7 +117,7 @@ Gom từng mã từ thứ Hai đến Chủ nhật. Loại tuần thiếu ngày t
 
 ## 7. Phần mở rộng về nhu cầu gián đoạn và chi phí
 
-**Croston, SBA và TSB khác nhau thế nào?** Croston làm mượt lượng bán dương và khoảng cách giữa các lần bán. SBA thêm hệ số hiệu chỉnh chệch. TSB cập nhật xác suất có bán mỗi ngày, kể cả ngày bán bằng 0. Các mô hình dự báo từng bước rồi cập nhật sau khi quan sát giá trị thật. WAPE test của Croston, SBA và TSB lần lượt là 1,54387, 1,61232 và 1,25794. [Báo cáo nhu cầu gián đoạn](reports/intermittent_models_report.json)
+**Croston và TSB khác nhau thế nào?** Croston làm mượt lượng bán dương và khoảng cách giữa các lần bán, chỉ cập nhật khi có bán. TSB cập nhật xác suất có bán mỗi ngày, kể cả ngày bán bằng 0, nên dự báo giảm dần khi mã lâu không bán. Cả hai dự báo từng bước rồi cập nhật sau khi quan sát giá trị thật. WAPE test của Croston và TSB lần lượt là 1,54387 và 1,25794, đều thua mốc “luôn đoán 0”. [Báo cáo nhu cầu gián đoạn](reports/intermittent_models_report.json)
 
 **Mô phỏng tồn kho tính gì?** Với lượng chuẩn bị $q$ và lượng bán quan sát $y$, chi phí là $C_u \max(0,y-q) + C_o \max(0,q-y)$. Chi phí thiếu và thừa mỗi đơn vị do kịch bản giả định. Thước đo bổ sung là tỷ lệ đáp ứng sản lượng. Mô hình Hurdle chọn ngưỡng, phân vị và hệ số trên validation cho từng kịch bản.
 
@@ -238,11 +238,10 @@ Người phụ trách trả lời trước trong khoảng 20–40 giây, nêu k�
 | Bất thường | **Anomaly Flag**, $r_t$ | Anomaly Flag, Ratio to Baseline | Cờ đánh dấu quan sát cần xem xét. Trong nhánh tổng hợp, $r_t$ là tỷ lệ lượng bán hoặc doanh thu của ngày đích so với trung vị của tối đa 28 ngày có giao dịch trước đó. |
 | Bất thường | $Q_1,Q_3$, **IQR** | First Quartile, Third Quartile, Interquartile Range | $Q_1$ và $Q_3$ là phân vị 25% và 75%. $IQR=Q_3-Q_1$ đo độ rộng của nửa giữa phân bố. |
 | Bất thường | $Q_3+1,5\,IQR$ | Tukey Upper Fence | Ngưỡng gắn cờ khi lượng bán theo mã/ngày vượt mức này. Ngưỡng dùng tối đa 90 ngày có bán trước đó của riêng mã đó. |
-| Bất thường | **Isolation Forest** | Isolation Forest | Phương pháp dùng các phép phân tách ngẫu nhiên để cô lập điểm khác thường. Dự án dùng bổ sung cho phân tích hồi cứu. |
 | Dự báo | **Baseline**, **Hurdle** | Baseline, Hurdle Model | Baseline là mốc đối chứng. Mô hình Hurdle ước lượng xác suất có bán và lượng bán khi có bán, sau đó kết hợp hai phần theo ngưỡng. |
 | Dự báo | **MAE**, **RMSE** | Mean Absolute Error, Root Mean Squared Error | MAE là trung bình sai số tuyệt đối. RMSE là căn bậc hai của trung bình sai số bình phương, nhạy hơn với sai số lớn. |
 | Dự báo | **WAPE**, $R^2$ | Weighted Absolute Percentage Error, Coefficient of Determination | WAPE là tổng sai số tuyệt đối chia tổng lượng bán thực tế. $R^2$ so sánh sai số bình phương với mốc dự báo trung bình trên tập được chấm và có thể âm. |
-| Dự báo | **SBA**, **TSB** | Syntetos–Boylan Approximation, Teunter–Syntetos–Babai | Hai mô hình cho nhu cầu gián đoạn. SBA hiệu chỉnh chệch cho dự báo Croston. TSB cập nhật xác suất có bán kể cả ở ngày bằng 0. |
+| Dự báo | **TSB** | Teunter–Syntetos–Babai | Mô hình cho nhu cầu gián đoạn, cải tiến từ Croston. TSB cập nhật xác suất có bán kể cả ở ngày bằng 0. |
 | Tồn kho | **Newsvendor**, $y,q,C_u,C_o$ | Newsvendor Model, Observed Sales, Prepared Quantity, Underage Cost, Overage Cost | $y$ là lượng bán quan sát và $q$ là lượng chuẩn bị. $C_u$ và $C_o$ là chi phí giả định cho một đơn vị thiếu và thừa. |
 | Tồn kho | **Quantile 0.90** | 90th Percentile | Phương án dự báo phân vị 90% của lượng bán. Trong báo cáo, phương án này có chi phí mô phỏng thấp nhất ở kịch bản Premium. |
 | Tồn kho | **Volume Fill Rate**, **Service Level** | Volume Fill Rate, Service Level | Fill Rate đo tỷ lệ **số đơn vị** được đáp ứng. Service Level đo tỷ lệ **dòng sản phẩm–ngày** được đáp ứng đủ trong mô phỏng. |
