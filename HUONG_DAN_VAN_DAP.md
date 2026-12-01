@@ -66,7 +66,7 @@ Xem dữ liệu đã xử lý trong `data/processed/`, các tập chia và dự 
 | Validation | 01/12/2010 đến 28/02/2011 | 294.120 |
 | Test | 01/03/2011 đến 09/12/2011 | 928.112 |
 
-Chỉ dùng train để lọc mã có ít nhất 10 ngày bán. Giữ 3.268 mã và 2.415.052 dòng cho ba tập. `features_full.parquet` có cùng cấu trúc cột với ba tập. Dự báo ngày sử dụng 19 đặc trưng gồm lịch, số ngày từ lần bán gần nhất, lag, trung bình và thống kê trượt, giá trễ và số hóa đơn trễ.
+Chỉ dùng train để lọc mã có ít nhất 10 ngày bán. Giữ 3.268 mã và 2.415.052 dòng cho ba tập. Dự báo ngày sử dụng 19 đặc trưng gồm lịch, số ngày từ lần bán gần nhất, lag, trung bình và thống kê trượt, giá trễ và số hóa đơn trễ.
 
 **Chống rò rỉ thế nào?** Cần dự báo ngày $t$ từ lịch và dữ liệu quan sát đến hết ngày $t-1$. Ví dụ, `Lag_7` là lượng bán ngày $t-7$, còn trung bình trượt bảy ngày tính từ $t-7$ đến $t-1$. Giá được điền xuôi từ quan sát đã có rồi dịch một ngày. Các biến đổi mục tiêu, lượng bán, giá và số hóa đơn cùng ngày chỉ dùng cho báo cáo hoặc làm đích.
 

@@ -13,7 +13,7 @@ Evaluation:
   - Silhouette score for k = 2..8
 
 Outputs:
-  - data/processed/product_clusters.parquet (and .csv)
+  - data/processed/product_clusters.csv
   - reports/clustering_report.json
 """
 
@@ -159,9 +159,7 @@ def run_clustering() -> pd.DataFrame:
     print("Evaluating K-Means (Elbow & Silhouette) for k in [2..8] …")
     clustered_df, _, _, report = fit_product_kmeans(prod_features, n_clusters=3)
 
-    out_parquet = OUTPUT_DIR / "product_clusters.parquet"
     out_csv = OUTPUT_DIR / "product_clusters.csv"
-    clustered_df.to_parquet(out_parquet)
     clustered_df.to_csv(out_csv)
 
     report_path = REPORT_DIR / "clustering_report.json"
@@ -179,7 +177,6 @@ def run_clustering() -> pd.DataFrame:
     plt.close(fig)
 
     print(f"\nClustering completed successfully!")
-    print(f"Saved: {out_parquet.relative_to(ROOT)}")
     print(f"Saved: {out_csv.relative_to(ROOT)}")
     print(f"Report: {report_path.relative_to(ROOT)}")
     print(f"Selected k = {report['selected_k']}, Silhouette = {report['selected_silhouette']:.4f}")

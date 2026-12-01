@@ -16,6 +16,7 @@ import re
 from pathlib import Path
 
 from project_map_docs import build_docs
+from project_map_purpose import FIG_NOTES, PURPOSE, ROLES, STATUS, USES
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "project_map.html"
@@ -43,7 +44,6 @@ STEPS = [
             "data/processed/transactions_clean.parquet",
             "data/processed/product_daily_demand.parquet",
             "reports/preprocessing_report.json",
-            "reports/preprocessing_removals.csv",
         ],
         "figures": [],
         "metrics": [
@@ -66,7 +66,7 @@ STEPS = [
         "inputs": ["data/processed/transactions_clean.parquet"],
         "outputs": [
             "reports/eda_report.json", "reports/monthly_sales.csv", "reports/weekly_sales.csv",
-            "reports/product_summary.csv", "reports/customer_summary.csv", "reports/country_summary.csv",
+            "reports/product_summary.csv", "reports/country_summary.csv",
         ],
         "figures": [
             "reports/figures/monthly_revenue.png", "reports/figures/monthly_quantity.png",
@@ -119,7 +119,7 @@ STEPS = [
         "inputs": ["data/processed/product_daily_demand.parquet"],
         "outputs": [
             "data/model/train.parquet", "data/model/val.parquet", "data/model/test.parquet",
-            "data/model/features_full.parquet", "reports/feature_engineering_report.json",
+            "reports/feature_engineering_report.json",
         ],
         "figures": [],
         "metrics": [["Mã được giữ", "3.268"], ["Tổng dòng", "2.415.052"], ["Số đặc trưng", "19"]],
@@ -136,7 +136,7 @@ STEPS = [
             "Chọn k = 3 để mô tả 3 nhóm (silhouette 0,5468; k = 2 cao hơn: 0,6224 — có báo cả hai).",
         ],
         "inputs": ["data/model/train.parquet"],
-        "outputs": ["data/processed/product_clusters.csv", "data/processed/product_clusters.parquet", "reports/clustering_report.json"],
+        "outputs": ["data/processed/product_clusters.csv", "reports/clustering_report.json"],
         "figures": ["reports/figures/cluster_selection.png"],
         "metrics": [["k được chọn", "3"], ["Số mã mỗi cụm", "2.545 / 676 / 47"], ["Silhouette", "0,5468"]],
         "anchors": ["build_clustering_features", "evaluate_k_range", "fit_product_kmeans", "run_clustering"],
@@ -178,7 +178,6 @@ STEPS = [
             "data/model/predictions/test_predictions.parquet", "reports/modeling_report.json",
         ],
         "outputs": [
-            "data/model/weekly_train.parquet", "data/model/weekly_val.parquet", "data/model/weekly_test.parquet",
             "reports/weekly_modeling_report.json",
         ],
         "figures": ["reports/figures/weekly_model_comparison.png"],
@@ -319,6 +318,23 @@ def collect() -> dict:
     files = {path: load_file(path) for path in sorted(paths)}
     for path, doc in docs.items():
         files[path]["doc"] = doc
+    # Mục đích: mọi output (không tính biểu đồ) phải có mục trong PURPOSE
+    for step in STEPS:
+        for o in step["outputs"]:
+            if o not in PURPOSE:
+                print(f"CẢNH BÁO: {o} (sinh bởi {step['file']}) chưa khai báo mục đích trong project_map_purpose.py")
+    for path, pur in PURPOSE.items():
+        files.setdefault(path, load_file(path))["purpose"] = pur
+        for fig in pur.get("figs", []):
+            if fig in files:
+                files[fig]["figOf"] = path
+    for step in STEPS:
+        for fig in step["figures"]:
+            if fig not in FIG_NOTES:
+                print(f"CẢNH BÁO: biểu đồ {fig} chưa có nhận xét trong FIG_NOTES")
+    for fig, notes in FIG_NOTES.items():
+        if fig in files:
+            files[fig]["notes"] = notes
     # Dòng dõi: file nào do bước nào sinh ra / được bước nào đọc
     for step in STEPS:
         for o in step["outputs"] + step["figures"]:
@@ -335,6 +351,7 @@ def collect() -> dict:
     return {
         "root": ROOT.as_posix(),
         "steps": STEPS, "source": SOURCE_NODE, "edges": EDGES, "files": files,
+        "roles": ROLES, "status": STATUS, "uses": USES,
     }
 
 
@@ -359,18 +376,18 @@ TEMPLATE = r"""<!doctype html>
 :root{
   --bg:#f6f7f9;--panel:#fff;--ink:#1b1f24;--muted:#5d6670;--line:#dde1e6;--soft:#eef1f4;
   --core:#2f6fdb;--core-bg:#e8f0fd;--ext:#b5651d;--ext-bg:#fbf0e4;--data:#2e8b57;--data-bg:#e6f4ec;
-  --accent:#2f6fdb;--warn:#a15c00;--warn-bg:#fff4e0;--shadow:0 1px 3px rgba(0,0,0,.06),0 4px 14px rgba(0,0,0,.05);
+  --accent:#2f6fdb;--warn:#a15c00;--warn-bg:#fff4e0;--bad:#c0392b;--bad-bg:#fdecea;--shadow:0 1px 3px rgba(0,0,0,.06),0 4px 14px rgba(0,0,0,.05);
   --mono:ui-monospace,"Cascadia Code",Consolas,monospace;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#111418;--panel:#1a1e24;--ink:#e6e9ed;--muted:#9aa4af;--line:#2c323a;--soft:#222830;
   --core:#7aa7f5;--core-bg:#1c2a42;--ext:#e0a060;--ext-bg:#3a2a18;--data:#6cc895;--data-bg:#173326;
-  --accent:#7aa7f5;--warn:#f0b357;--warn-bg:#3a2c14;--shadow:0 1px 3px rgba(0,0,0,.4);
+  --accent:#7aa7f5;--warn:#f0b357;--warn-bg:#3a2c14;--bad:#f08070;--bad-bg:#3d1f1c;--shadow:0 1px 3px rgba(0,0,0,.4);
 }}
 :root[data-theme="dark"]{
   --bg:#111418;--panel:#1a1e24;--ink:#e6e9ed;--muted:#9aa4af;--line:#2c323a;--soft:#222830;
   --core:#7aa7f5;--core-bg:#1c2a42;--ext:#e0a060;--ext-bg:#3a2a18;--data:#6cc895;--data-bg:#173326;
-  --accent:#7aa7f5;--warn:#f0b357;--warn-bg:#3a2c14;--shadow:0 1px 3px rgba(0,0,0,.4);
+  --accent:#7aa7f5;--warn:#f0b357;--warn-bg:#3a2c14;--bad:#f08070;--bad-bg:#3d1f1c;--shadow:0 1px 3px rgba(0,0,0,.4);
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Segoe UI",system-ui,sans-serif}
@@ -576,6 +593,93 @@ svg.mini .s0{stroke:#8a63d2} svg.mini .s1{stroke:var(--core)} svg.mini .s2{strok
 .explorer .chip .dt{margin-left:auto}.explorer .chip .dt+small{margin-left:6px}
 @media (max-width:820px){.wf,.wfhead{grid-template-columns:1fr 60px 70px}.wf .trk,.wfhead span:nth-child(2){display:none}.doc{padding:14px}}
 .imgview img{max-width:100%}
+/* step diagram */
+.sdiag{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
+.sdiag svg{display:block;width:100%;min-width:960px;height:auto}
+.dn{cursor:pointer;outline:none}
+.dn rect{fill:var(--panel);stroke:var(--line);stroke-width:1.5}
+.dn:hover rect,.dn:focus rect{stroke:var(--accent);stroke-width:2.2}
+.dn text{font:11.5px var(--mono);fill:var(--ink)}
+.dn.cur text.l1{font:600 10px var(--mono);fill:#fff;opacity:.85}
+.dn text.ex{font:600 9.5px "Segoe UI",sans-serif;fill:var(--muted);text-transform:uppercase}
+.dn.step rect{fill:var(--core-bg);stroke:var(--core)}.dn.step text{font:600 12px "Segoe UI",sans-serif;fill:var(--core)}
+.dn.step.ext rect{fill:var(--ext-bg);stroke:var(--ext)}.dn.step.ext text{fill:var(--ext)}
+.dn.data rect{fill:var(--data-bg);stroke:var(--data)}.dn.data text{font:600 12px "Segoe UI",sans-serif;fill:var(--data)}
+.dn.cur rect{fill:var(--core);stroke:var(--core)}.dn.cur text{font:700 13px "Segoe UI",sans-serif;fill:#fff}
+.dn.end{cursor:default}.dn.end rect{fill:none;stroke-dasharray:4 3}.dn.end text{font:12px "Segoe UI",sans-serif;fill:var(--muted)}
+.dn.st-dung rect{stroke:var(--data);stroke-width:2}.dn.st-yeu rect{stroke:var(--warn);stroke-width:2}.dn.st-thua rect{stroke:var(--bad);stroke-width:2;stroke-dasharray:5 3}
+.dg-e{fill:none;stroke:var(--muted);stroke-width:1.5;opacity:.45;transition:opacity .12s}
+.dg-e.dead{stroke-dasharray:4 4}
+.dg-e.hot{stroke:var(--accent);stroke-width:2.4;opacity:1}
+.dg-ah{fill:var(--muted)}
+.dg-h{font:600 11px "Segoe UI",sans-serif;fill:var(--muted);letter-spacing:.06em}
+.dg-leg{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin:8px 2px 0}
+.dg-leg i{display:inline-block;width:14px;height:10px;border-radius:3px;border:2px solid var(--c);margin-right:6px;vertical-align:-1px}
+.lg-dung{--c:var(--data)}.lg-yeu{--c:var(--warn)}.lg-thua{--c:var(--bad)}
+details.iodet{margin-top:14px}
+details.iodet>summary{cursor:pointer;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
+/* figures with notes */
+.figlist{display:grid;gap:14px}
+.figcard{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--panel)}
+.figimg{cursor:zoom-in;background:#fff;border-radius:8px;border:1px solid var(--line);display:grid;place-items:center;overflow:hidden}
+.figimg img{width:100%;height:auto;display:block}
+.fnote{font-size:14px;display:grid;gap:8px;align-content:start}
+.fnote p{margin:0}
+.fname{font:600 12.5px var(--mono);color:var(--muted)}
+.fnote .warn{padding:8px 10px;border-radius:8px;background:var(--warn-bg);color:var(--warn);font-size:13px}
+@media (max-width:900px){.figcard{grid-template-columns:1fr}}
+/* step flow */
+.sflow{display:grid;grid-template-columns:1fr 28px 1.35fr;gap:10px;margin-top:16px;align-items:start}
+.sflow h4,.detail h4.sub{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.detail h4.sub{margin-top:16px}
+.sarrow{align-self:center;font-size:22px;color:var(--muted);text-align:center}
+.fcard{border:1px solid var(--line);border-left:4px solid var(--c,var(--line));border-radius:10px;padding:10px 12px;margin-bottom:10px;display:grid;gap:6px;font-size:13.5px;background:var(--panel)}
+.fcard.dung{--c:var(--data)}.fcard.yeu{--c:var(--warn)}.fcard.thua{--c:var(--bad)}
+.fcard .fh{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.fcard .fh .chip{flex:1;min-width:0}
+.fcard .k{display:inline-block;min-width:64px;font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin-right:6px}
+.fcard .muted{color:var(--muted)}
+.fcard ul.next{margin:0;padding-left:18px;display:grid;gap:3px}
+.fcard .todo{padding:6px 9px;border-radius:6px;background:var(--warn-bg);color:var(--warn);font-size:12.5px}
+.fcard.thua .todo{background:var(--bad-bg);color:var(--bad)}
+.sb{font:600 12px "Segoe UI",sans-serif;border:none;background:var(--soft);color:var(--accent);border-radius:5px;padding:2px 7px;cursor:pointer}
+span.sb{color:var(--data);cursor:default}
+@media (max-width:900px){.sflow{grid-template-columns:1fr}.sarrow{transform:rotate(90deg)}}
+/* purpose overview */
+.pstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.pstat{padding:12px 14px;border-left:4px solid var(--c,var(--line));cursor:pointer}
+.pstat .v{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.pstat .l{font-size:13px;color:var(--muted)}
+.pstat.dung{--c:var(--data)}.pstat.yeu{--c:var(--warn)}.pstat.thua{--c:var(--bad)}
+.pbar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.pbar button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:99px;padding:4px 12px;cursor:pointer;font:13px "Segoe UI",sans-serif}
+.pbar button.on{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.pbar .sep{width:1px;background:var(--line);margin:0 4px}
+.ptable{overflow:hidden}
+.pgroup{padding:8px 16px;background:var(--soft);font-size:13px;font-weight:600;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pgroup button{font:12px var(--mono);border:none;background:none;color:var(--accent);cursor:pointer;padding:0}
+.prow{display:grid;grid-template-columns:minmax(190px,1.1fr) 130px 1.4fr 1.7fr 140px;gap:12px;padding:10px 16px;border-top:1px solid var(--line);font-size:13.5px;align-items:start}
+.prow.head{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding-top:8px;padding-bottom:8px;border-top:none}
+.prow .pf{font:12.5px var(--mono);word-break:break-all;background:none;border:none;color:var(--accent);text-align:left;cursor:pointer;padding:0}
+.prow .figs{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+.prow .figs button{font:11px var(--mono);border:1px solid var(--line);background:var(--soft);color:var(--muted);border-radius:4px;padding:1px 5px;cursor:pointer}
+.prow .who{font-size:12px;color:var(--muted);margin-top:4px}
+.prow .who button{font:11.5px var(--mono);border:none;background:var(--soft);color:var(--accent);border-radius:4px;padding:1px 5px;cursor:pointer}
+.prow .todo{margin-top:6px;padding:6px 9px;border-radius:6px;background:var(--warn-bg);color:var(--warn);font-size:12.5px}
+.prow.thua .todo{background:var(--bad-bg);color:var(--bad)}
+.role{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--soft);color:var(--ink);white-space:nowrap;display:inline-block}
+.role.noi{background:var(--core-bg);color:var(--core)}.role.ket_qua{background:var(--data-bg);color:var(--data)}
+.role.bang_chung{background:var(--ext-bg);color:var(--ext)}.role.truy_vet{background:var(--soft);color:var(--muted)}
+.st{font-size:12px;font-weight:600;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.st::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--c)}
+.st.dung{--c:var(--data);color:var(--data)}.st.yeu{--c:var(--warn);color:var(--warn)}.st.thua{--c:var(--bad);color:var(--bad)}
+.chip .sd{width:8px;height:8px;border-radius:50%;flex:none;background:var(--c)}
+.chip .sd.dung{--c:var(--data)}.chip .sd.yeu{--c:var(--warn)}.chip .sd.thua{--c:var(--bad)}
+.pbox{padding:10px 14px;border-radius:10px;border:1px solid var(--line);font-size:14px;color:var(--ink);display:grid;gap:4px;flex-basis:100%}
+.pbox .k{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-right:6px}
+@media (max-width:980px){
+  .prow{grid-template-columns:1fr auto}.prow.head{display:none}
+  .prow>.c-role{grid-column:2;grid-row:1}.prow>.c-q,.prow>.c-d,.prow>.c-st{grid-column:1/-1}
+}
 @media (max-width:820px){
   main{padding:16px}header.top{padding:10px 16px}
   .dgrid,.io{grid-template-columns:1fr}.io .arrow{display:none}
@@ -587,8 +691,8 @@ svg.mini .s0{stroke:#8a63d2} svg.mini .s1{stroke:var(--core)} svg.mini .s2{strok
 <header class="top">
   <h1>Bản đồ dự án KPDL · Online Retail II</h1>
   <nav class="tabs">
-    <a href="#bai-toan">1 · Bài toán</a><a href="#luong">2 · Luồng xử lý</a>
-    <a href="#ket-qua">3 · Kết quả</a><a href="#chay">4 · Cách chạy</a><a href="#file">5 · Tất cả file</a>
+    <a href="#bai-toan">1 · Bài toán</a><a href="#muc-dich">2 · Mục đích file</a><a href="#luong">3 · Luồng xử lý</a>
+    <a href="#ket-qua">4 · Kết quả</a><a href="#chay">5 · Cách chạy</a><a href="#file">6 · Tất cả file</a>
   </nav>
   <span class="spacer"></span>
   <button class="ghost" id="themeBtn" title="Đổi giao diện sáng/tối">◐</button>
@@ -628,6 +732,18 @@ svg.mini .s0{stroke:#8a63d2} svg.mini .s1{stroke:var(--core)} svg.mini .s2{strok
       <p>WAPE = Σ|sai số| / Σ lượng bán thật. Càng thấp càng tốt. Vì 82% ngày test bán = 0, mốc “luôn đoán 0” có WAPE = 1 — mô hình phải thắng được mốc này.</p>
     </div>
   </div>
+</section>
+
+<section id="muc-dich">
+  <h2>Mục đích từng file</h2>
+  <p class="lead">Mỗi file được tạo ra phải <b>trả lời một câu hỏi</b> và <b>dẫn tới một quyết định</b> hoặc được bước sau đọc lại.
+    File nào không làm được việc đó bị gắn nhãn để xử lý. Click tên file để xem chi tiết, click ô thống kê hoặc nút để lọc.</p>
+  <div class="pstats" id="pstats"></div>
+  <div class="pbar" id="pfilter"></div>
+  <div class="card ptable" id="ptable"></div>
+  <p class="small">Vai trò: <b>Nối bước</b> = bước sau đọc lại · <b>Bằng chứng thiết kế</b> = lý do cho một lựa chọn (đặc trưng, mô hình, tham số)
+    · <b>Kết quả</b> = câu trả lời cuối của bài toán · <b>Truy vết</b> = để kiểm tra / giải thích khi bị hỏi.
+    Nội dung lấy từ <a href="#" data-open="project_map_purpose.py">project_map_purpose.py</a>.</p>
 </section>
 
 <section id="luong">
@@ -732,7 +848,7 @@ function buildPipe(){
       el.className = 'node ' + n.group; el.id = 'n-' + n.id; el.tabIndex = 0;
       el.innerHTML = (n.order ? `<span class="ord">${n.order}</span>` : '') +
         `<div class="fn">${esc(n.file)}</div><div class="tt">${esc(n.title)}</div><div class="sh">${esc(n.short)}</div>`;
-      el.onclick = () => n.id === 'source' ? openFile(n.file) : selectStep(n.id);
+      el.onclick = () => { if (n.id === 'source') return openFile(n.file); selectStep(n.id); $('#detail').scrollIntoView({behavior:'smooth', block:'start'}); };
       el.onkeydown = e => { if (e.key === 'Enter') el.click(); };
       el.onmouseenter = () => hot(n.id); el.onmouseleave = () => hot(currentStep);
       col.appendChild(el);
@@ -760,7 +876,7 @@ let currentStep = null;
 
 function chip(path){
   const f = D.files[path] || {path, ext: path.split('.').pop(), exists:false};
-  return `<button class="chip ${f.exists?'':'missing'}" data-open="${esc(path)}"><span class="ic ${f.ext}">${f.ext==='parquet'?'pq':f.ext}</span>${esc(path)}${f.doc?'<span class="dt">giải thích</span>':''}</button>`;
+  return `<button class="chip ${f.exists?'':'missing'}" data-open="${esc(path)}">${f.purpose ? `<span class="sd ${f.purpose.status}" title="${esc(D.status[f.purpose.status])}"></span>` : ''}<span class="ic ${f.ext}">${f.ext==='parquet'?'pq':f.ext}</span>${esc(path)}${f.doc?'<span class="dt">giải thích</span>':''}</button>`;
 }
 function selectStep(id){
   currentStep = id; const s = STEP[id];
@@ -778,6 +894,9 @@ function selectStep(id){
       </div>
       <button class="chip" data-open="${s.file}" style="flex:none"><span class="ic py">py</span>Mở code ${esc(s.file)}</button>
     </div>
+    <h4 class="sub">Sơ đồ bước</h4>${stepDiagram(s)}
+    <details class="iodet"><summary>Chi tiết từng file vào / ra (bấm để mở: dùng để làm gì, dẫn tới quyết định nào, đề xuất)</summary>${stepFlow(s)}</details>
+    ${figSection(s)}
     <div class="dgrid">
       <div><h4>Làm gì</h4><ul>${s.how.map(x=>`<li>${x}</li>`).join('')}</ul>
         <h4 style="margin-top:14px">Nhảy tới hàm trong code</h4>
@@ -785,12 +904,108 @@ function selectStep(id){
       </div>
       <div><h4>Số liệu chính</h4><div class="metrics">${s.metrics.map(([l,v])=>`<div class="metric"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('')}</div></div>
     </div>
-    <div class="io">
-      <div><h4 style="margin:0 0 8px;font-size:13px;color:var(--muted)">ĐỌC VÀO</h4><div class="chips">${s.inputs.map(chip).join('')}</div></div>
-      <div class="arrow">→</div>
-      <div><h4 style="margin:0 0 8px;font-size:13px;color:var(--muted)">GHI RA</h4><div class="chips">${s.outputs.map(chip).join('')}</div></div>
-    </div>
-    ${s.figures.length ? `<div class="thumbs">${s.figures.map(f=>`<div class="thumb" data-open="${f}"><img loading="lazy" src="${f}" alt=""><span>${esc(f.split('/').pop())}</span></div>`).join('')}</div>` : ''}`;
+  `;
+}
+
+/* Sơ đồ 5 cột: bước trước → đầu vào → bước này → đầu ra → bước sau */
+function stepDiagram(s){
+  const byOrder = (a,b) => (a==='source'?0:STEP[a].order) - (b==='source'?0:STEP[b].order);
+  const prev = [...new Set(s.inputs.flatMap(i => (D.files[i]||{}).producedBy || ['source']))].filter(x => x !== s.id).sort(byOrder);
+  const next = [...new Set(s.outputs.flatMap(o => (D.files[o]||{}).usedBy || []))].filter(x => x !== s.id).sort(byOrder);
+  const W = [200, 300, 220, 300, 200], GAP = 44, RH = 46, NH = 34, TOP = 34, PAD = 14;
+  const short = id => `B${STEP[id].order} · ${STEP[id].title.replace(/\s*\(.*?\)/, '').split(' – ')[0]}`;
+  const X = []; W.reduce((x, w, i) => (X[i] = x, x + w + GAP), PAD);
+  const counts = [prev.length, s.inputs.length, 1, s.outputs.length, Math.max(next.length, 1)];
+  const H = TOP + Math.max(...counts, 2) * RH + PAD;
+  const width = X[4] + W[4] + PAD;
+  const ys = n => { const y0 = TOP + (H - TOP - PAD - n*RH)/2; return Array.from({length:n}, (_, i) => y0 + i*RH + (RH-NH)/2); };
+  const fit = (t, w, cw=7.0) => { const m = Math.floor((w - 20) / cw); return t.length > m ? t.slice(0, m-1) + '…' : t; };
+  const pos = {}; let nodes = '', edges = '';
+  const node = (key, col, y, label, attrs, cls, sub='', h=NH, line2='') => {
+    pos[key] = {x: X[col], y, w: W[col], h};
+    nodes += `<g class="dn ${cls}" data-k="${key}" ${attrs} tabindex="0"><title>${esc(label)}</title>
+      <rect x="${X[col]}" y="${y}" width="${W[col]}" height="${h}" rx="8"/>
+      ${sub ? `<text class="ex" x="${X[col]+10}" y="${y+h/2+4}">${esc(sub)}</text>` : ''}
+      ${line2 ? `<text class="l1" x="${X[col]+W[col]/2}" y="${y+h/2-5}" text-anchor="middle">${esc(label)}</text>
+                 <text x="${X[col]+W[col]/2}" y="${y+h/2+13}" text-anchor="middle">${esc(fit(line2, W[col], 6.9))}</text>`
+               : `<text x="${X[col] + (sub ? 38 : 10)}" y="${y+h/2+4}">${esc(fit(label, W[col] - (sub ? 28 : 0), sub ? 7.0 : 6.6))}</text>`}</g>`;
+  };
+  const stepNode = (id, col, y) => id === 'source'
+    ? node('p:source', col, y, D.source.title, `data-open="${esc(D.source.file)}"`, 'data')
+    : node((col===0?'p:':'n:')+id, col, y, short(id), `data-step="${id}"`, 'step ' + STEP[id].group);
+  ys(prev.length).forEach((y, i) => stepNode(prev[i], 0, y));
+  ys(s.inputs.length).forEach((y, i) => { const f = s.inputs[i];
+    node('i:'+f, 1, y, f.split('/').pop(), `data-open="${esc(f)}"`, 'file', ext(f)); });
+  const cy = ys(1)[0] - 13;
+  node('cur', 2, cy, `BƯỚC ${s.order} · ${s.file}`, `data-open="${esc(s.file)}"`, 'cur', '', NH + 26, s.title.replace(/\s*\(.*?\)/, ''));
+  ys(s.outputs.length).forEach((y, i) => { const f = s.outputs[i], p = (D.files[f]||{}).purpose;
+    node('o:'+f, 3, y, f.split('/').pop(), `data-open="${esc(f)}"`, 'file ' + (p ? 'st-'+p.status : ''), ext(f)); });
+  if (next.length) ys(next.length).forEach((y, i) => stepNode(next[i], 4, y));
+  else node('end', 4, ys(1)[0], 'Bước cuối — để đọc', '', 'end');
+  const edge = (a, b, cls='') => { const A = pos[a], B = pos[b]; if (!A || !B) return;
+    const x1 = A.x + A.w, y1 = A.y + A.h/2, x2 = B.x - 3, y2 = B.y + B.h/2, dx = (x2-x1)/2;
+    edges += `<path class="dg-e ${cls}" data-a="${a}" data-b="${b}" d="M${x1},${y1} C${x1+dx},${y1} ${x2-dx},${y2} ${x2},${y2}" marker-end="url(#dgah)"/>`; };
+  s.inputs.forEach(f => { ((D.files[f]||{}).producedBy || ['source']).filter(x => x !== s.id).forEach(p => edge('p:'+p, 'i:'+f)); edge('i:'+f, 'cur'); });
+  s.outputs.forEach(f => { const p = (D.files[f]||{}).purpose; edge('cur', 'o:'+f);
+    const used = ((D.files[f]||{}).usedBy || []).filter(x => x !== s.id);
+    if (used.length) used.forEach(u => edge('o:'+f, 'n:'+u)); else if (!next.length) edge('o:'+f, 'end', 'dead');
+    else edges += ''; });
+  const heads = ['BƯỚC TRƯỚC', 'ĐẦU VÀO', 'BƯỚC NÀY', 'ĐẦU RA', 'BƯỚC SAU'];
+  const hd = heads.map((h, i) => `<text class="dg-h" x="${X[i] + W[i]/2}" y="18" text-anchor="middle">${h}</text>`).join('');
+  return `<div class="sdiag"><svg viewBox="0 0 ${width} ${H}" role="img" aria-label="Sơ đồ bước ${esc(s.title)}">
+    <defs><marker id="dgah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" class="dg-ah"/></marker></defs>
+    ${hd}${edges}${nodes}</svg></div>
+    <div class="dg-leg"><span><i class="lg-dung"></i>Có mục đích</span><span><i class="lg-yeu"></i>Chưa khai thác hết</span><span><i class="lg-thua"></i>Dư thừa</span>
+      <span>Đầu ra không nối sang bước sau = chỉ để đọc / trình bày. Rê chuột lên ô để làm nổi đường nối; click để mở.</span></div>`;
+}
+function ext(path){ const e = path.split('.').pop(); return e === 'parquet' ? 'pq' : e; }
+
+/* Biểu đồ kết quả của bước, kèm nhận xét */
+function figSection(s){
+  if (!s.figures.length) return '';
+  return `<h4 class="sub">Kết quả & nhận xét (${s.figures.length} biểu đồ)</h4><div class="figlist">${s.figures.map(f => {
+    const fi = D.files[f] || {}, n = fi.notes, src = fi.figOf;
+    return `<div class="figcard">
+      <div class="figimg" data-open="${esc(f)}" title="Click để xem lớn"><img loading="lazy" src="${esc(f)}" alt="${esc(f.split('/').pop())}"></div>
+      <div class="fnote"><div class="fname">${esc(f.split('/').pop())}${src ? ` <span>· vẽ từ <button class="sb" data-open="${esc(src)}">${esc(src.split('/').pop())}</button></span>` : ''}</div>
+        ${n ? `<p><b>Thấy gì.</b> ${n.see}</p><p><b>Ý nghĩa.</b> ${n.meaning}</p>${n.warn ? `<div class="warn">⚠ ${n.warn}</div>` : ''}`
+            : '<p class="small">Chưa có nhận xét.</p>'}</div></div>`;
+  }).join('')}</div>`;
+}
+
+/* Tổng quan vào/ra của một bước: file đến từ đâu, dùng để làm gì; file ra để làm gì, bước nào dùng tiếp */
+function stepFlow(s){
+  const uses = D.uses[s.id] || {};
+  const stepBtn = id => id === 'source' ? '<span class="sb">Dữ liệu gốc</span>'
+    : `<button class="sb" data-step="${id}">B${STEP[id].order} · ${esc(STEP[id].title)}</button>`;
+  const inCards = s.inputs.map(path => {
+    const f = D.files[path] || {};
+    const from = (f.producedBy||[]).map(stepBtn).join(' ') || stepBtn('source');
+    return `<div class="fcard">${chip(path)}
+      <div class="fl"><span class="k">Từ</span>${from}</div>
+      ${uses[path] ? `<div class="fl"><span class="k">Dùng để</span>${uses[path]}</div>` : ''}</div>`;
+  }).join('');
+  const outCards = s.outputs.map(path => {
+    const f = D.files[path] || {}, p = f.purpose;
+    const next = (f.usedBy||[]).filter(u => u !== s.id).sort((a,b) => STEP[a].order - STEP[b].order);
+    const nextHtml = next.length
+      ? `<ul class="next">${next.map(u => `<li>${stepBtn(u)}${(D.uses[u]||{})[path] ? `<span> — ${D.uses[u][path]}</span>` : ''}</li>`).join('')}</ul>`
+      : `<div class="fl muted">Không bước nào đọc lại${p && p.role !== 'noi' ? ' — dùng để đọc / trình bày' : ''}.</div>`;
+    return `<div class="fcard ${p ? p.status : ''}">
+      <div class="fh">${chip(path)}${p ? `<span class="role ${p.role}">${esc(D.roles[p.role])}</span>` : ''}</div>
+      ${p ? `<div class="fl"><span class="k">Trả lời</span>${p.question}</div>
+             <div class="fl"><span class="k">Dẫn tới</span>${p.decision}</div>` : ''}
+      <div class="fl"><span class="k">Bước sau</span></div>${nextHtml}
+      ${p && p.todo ? `<div class="todo">→ ${p.todo}</div>` : ''}</div>`;
+  }).join('');
+  const nextSteps = [...new Set(s.outputs.flatMap(o => (D.files[o]||{}).usedBy || []))].filter(u => u !== s.id)
+    .sort((a,b) => STEP[a].order - STEP[b].order);
+  return `<div class="sflow">
+    <div><h4>Đầu vào (${s.inputs.length})</h4>${inCards}</div>
+    <div class="sarrow" aria-hidden="true">→</div>
+    <div><h4>Đầu ra (${s.outputs.length}) và nơi dùng tiếp</h4>${outCards}</div>
+  </div>
+  <p class="small">Đầu ra của bước này nối sang: ${nextSteps.map(stepBtn).join(' ') || '— (bước cuối, kết quả để đọc)'}</p>`;
 }
 
 /* ---------- results ---------- */
@@ -841,6 +1056,50 @@ function buildResults(){
     ${r.img ? `<div class="thumbs" style="grid-template-columns:1fr"><div class="thumb" data-open="${r.img}"><img loading="lazy" src="${r.img}" alt=""><span>${r.img.split('/').pop()}</span></div></div>`:''}</div>`).join('');
 }
 
+/* ---------- purpose overview ---------- */
+const pf = {status: null, role: null};
+function buildPurpose(){
+  const items = Object.values(D.files).filter(f => f.purpose);
+  const cnt = k => items.filter(f => f.purpose.status === k).length;
+  $('#pstats').innerHTML = `<div class="card pstat"><div class="v">${items.length}</div><div class="l">file output được theo dõi</div></div>` +
+    Object.entries(D.status).map(([k,l]) => `<div class="card pstat ${k}"><div class="v">${cnt(k)}</div><div class="l">${esc(l)}</div></div>`).join('');
+  const btn = (kind, k, l) => `<button data-pf="${kind}:${k}" class="${pf[kind]===k?'on':''}">${esc(l)}</button>`;
+  $('#pfilter').innerHTML = `<button data-pf="all:" class="${!pf.status&&!pf.role?'on':''}">Tất cả</button>` +
+    Object.entries(D.status).map(([k,l]) => btn('status', k, l)).join('') + '<span class="sep"></span>' +
+    Object.entries(D.roles).map(([k,l]) => btn('role', k, l)).join('');
+  const rows = items.filter(f => (!pf.status || f.purpose.status === pf.status) && (!pf.role || f.purpose.role === pf.role));
+  let h = `<div class="prow head"><span>File</span><span class="c-role">Vai trò</span><span class="c-q">Trả lời câu hỏi</span><span class="c-d">Dẫn tới / ai đọc lại</span><span class="c-st">Trạng thái</span></div>`;
+  [...D.steps].sort((a,b) => a.order-b.order).forEach(s => {
+    const mine = rows.filter(f => (f.producedBy||[]).includes(s.id));
+    if (!mine.length) return;
+    h += `<div class="pgroup">Bước ${s.order} · ${esc(s.title)} <button data-step="${s.id}">${esc(s.file)}</button></div>`;
+    h += mine.map(f => {
+      const p = f.purpose, used = (f.usedBy||[]);
+      const who = used.length ? `Được đọc bởi: ${used.map(u => `<button data-step="${u}">${esc(STEP[u].file)}</button>`).join(' ')}`
+                              : 'Không script nào đọc lại';
+      const figs = (p.figs||[]).length ? `<div class="figs">${p.figs.map(g => `<button data-open="${esc(g)}">📈 ${esc(g.split('/').pop())}</button>`).join('')}</div>` : '';
+      return `<div class="prow ${p.status}">
+        <div><button class="pf" data-open="${esc(f.path)}">${esc(f.path.split('/').pop())}</button>${figs}</div>
+        <div class="c-role"><span class="role ${p.role}">${esc(D.roles[p.role])}</span></div>
+        <div class="c-q">${p.question}</div>
+        <div class="c-d">${p.decision}<div class="who">${who}</div>${p.todo ? `<div class="todo">→ ${p.todo}</div>` : ''}</div>
+        <div class="c-st"><span class="st ${p.status}">${esc(D.status[p.status])}</span></div></div>`;
+    }).join('');
+  });
+  $('#ptable').innerHTML = rows.length ? h : '<p class="small" style="padding:16px">Không có file nào khớp bộ lọc.</p>';
+}
+$('#pfilter').onclick = e => {
+  const b = e.target.closest('[data-pf]'); if (!b) return;
+  const [kind, k] = b.dataset.pf.split(':');
+  if (kind === 'all'){ pf.status = pf.role = null; } else { pf[kind] = pf[kind] === k ? null : k; }
+  buildPurpose();
+};
+$('#pstats').onclick = e => {
+  const c = e.target.closest('.pstat'); if (!c) return;
+  const k = Object.keys(D.status).find(k => c.classList.contains(k));
+  pf.status = k && pf.status !== k ? k : null; pf.role = null; buildPurpose();
+};
+
 /* ---------- run list & explorer ---------- */
 function buildRun(){
   $('#runlist').innerHTML = [...D.steps].sort((a,b)=>a.order-b.order)
@@ -856,7 +1115,7 @@ function buildExplorer(q=''){
   const order = Object.keys(groups).sort((a,b) => a.startsWith('(') ? -1 : b.startsWith('(') ? 1 : a.localeCompare(b));
   $('#explorer').innerHTML = order.map(d => `<div class="card"><h3>📁 ${esc(d)}</h3>${groups[d].map(f => {
       const by = (f.producedBy||[]).map(s=>STEP[s].file).join(', ');
-      return `<button class="chip ${f.exists?'':'missing'}" data-open="${esc(f.path)}" title="${by?'Sinh bởi '+by:''}"><span class="ic ${f.ext}">${f.ext==='parquet'?'pq':f.ext}</span>${esc(f.path.split('/').pop())}${f.doc?'<span class="dt">giải thích</span>':''}<small>${f.exists?fmtSize(f.size):'chưa sinh'}</small></button>`;
+      return `<button class="chip ${f.exists?'':'missing'}" data-open="${esc(f.path)}" title="${by?'Sinh bởi '+by:''}">${f.purpose ? `<span class="sd ${f.purpose.status}" title="${esc(D.status[f.purpose.status])}"></span>` : ''}<span class="ic ${f.ext}">${f.ext==='parquet'?'pq':f.ext}</span>${esc(f.path.split('/').pop())}${f.doc?'<span class="dt">giải thích</span>':''}<small>${f.exists?fmtSize(f.size):'chưa sinh'}</small></button>`;
     }).join('')}</div>`).join('') || '<p class="small">Không có file nào khớp.</p>';
 }
 $('#filter').oninput = e => buildExplorer(e.target.value);
@@ -924,6 +1183,14 @@ function show(state, push){
   const stepOf = D.steps.find(s => s.file === f.path);
   $('#dvLineage').innerHTML = (prod ? `<span>Sinh bởi: ${prod}</span>` : '') + (used ? `<span>Được dùng bởi: ${used}</span>` : '')
     + (stepOf ? `<span>Bước ${stepOf.order}: ${esc(stepOf.title)} <button data-step="${stepOf.id}">xem trên sơ đồ</button></span>` : '');
+  const pur = f.purpose || (f.figOf && D.files[f.figOf].purpose);
+  if (pur) $('#dvLineage').innerHTML += `<div class="pbox">
+      <div><span class="k">Mục đích</span>${f.figOf ? `<i>(biểu đồ của ${esc(f.figOf.split('/').pop())})</i> ` : ''}${pur.question}</div>
+      <div><span class="k">Dẫn tới</span>${pur.decision}</div>
+      <div><span class="k">Trạng thái</span><span class="st ${pur.status}">${esc(D.status[pur.status])}</span> · <span class="role ${pur.role}">${esc(D.roles[pur.role])}</span></div>
+      ${pur.todo ? `<div><span class="k">Đề xuất</span>${pur.todo}</div>` : ''}</div>`;
+  if (f.notes) $('#dvLineage').innerHTML += `<div class="pbox"><div><span class="k">Thấy gì</span>${f.notes.see}</div>
+      <div><span class="k">Ý nghĩa</span>${f.notes.meaning}</div>${f.notes.warn ? `<div><span class="k">Lưu ý</span>${f.notes.warn}</div>` : ''}</div>`;
   $('#dvLineage').style.display = $('#dvLineage').innerHTML ? '' : 'none';
   $('#dvTabs').style.display = f.doc ? '' : 'none';
   $('#dvTabs').innerHTML = f.doc ? `<button data-tab="doc" class="${tab==='doc'?'on':''}">📖 Giải thích</button><button data-tab="raw" class="${tab==='raw'?'on':''}">📄 Nội dung file</button>` : '';
@@ -957,17 +1224,24 @@ $('#dvOutline').onclick = e => { const d = e.target.closest('[data-line]'); if (
 $('#dvTabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b && cur) show({path: cur.path, tab: b.dataset.tab}, false); };
 $('#dvContent').addEventListener('scroll', () => { if (cur) cur.scroll = $('#dvContent').scrollTop; });
 
+/* sơ đồ bước: rê chuột làm nổi đường nối */
+$('#detail').addEventListener('mouseover', e => {
+  const g = e.target.closest('.dn'); const k = g && g.dataset.k;
+  document.querySelectorAll('#detail .dg-e').forEach(p => p.classList.toggle('hot', !!k && (p.dataset.a === k || p.dataset.b === k)));
+});
+$('#detail').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest('.dn')) e.target.closest('.dn').dispatchEvent(new MouseEvent('click', {bubbles:true})); });
+
 /* global click delegation */
 document.addEventListener('click', e => {
   const st = e.target.closest('[data-step]');
-  if (st){ e.preventDefault(); closeViewer(); selectStep(st.dataset.step); $('#luong').scrollIntoView({behavior:'smooth'}); return; }
+  if (st){ e.preventDefault(); closeViewer(); selectStep(st.dataset.step); (st.closest('#detail') ? $('#detail') : $('#luong')).scrollIntoView({behavior:'smooth'}); return; }
   const op = e.target.closest('[data-open]');
   if (op){ e.preventDefault(); openFile(op.dataset.open, op.dataset.fn, op.dataset.line, op.dataset.n); return; }
   const a = e.target.closest('.md a[href]');
   if (a){ const h = decodeURIComponent(a.getAttribute('href')); if (D.files[h]){ e.preventDefault(); openFile(h); } }
 });
 
-buildPipe(); buildResults(); buildRun(); buildExplorer();
+buildPipe(); buildPurpose(); buildResults(); buildRun(); buildExplorer();
 selectStep('preprocess');
 requestAnimationFrame(drawEdges);
 const deep = decodeURIComponent(location.hash).match(/^#open=([^:]+)(?::(\w+))?$/);

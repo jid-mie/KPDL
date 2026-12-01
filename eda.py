@@ -36,7 +36,6 @@ def main():
  monthly.to_csv(REPORT/'monthly_sales.csv',encoding='utf-8-sig')
  weekly.to_csv(REPORT/'weekly_sales.csv',encoding='utf-8-sig')
  product.to_csv(REPORT/'product_summary.csv',encoding='utf-8-sig')
- customer.to_csv(REPORT/'customer_summary.csv',encoding='utf-8-sig')
  country.to_csv(REPORT/'country_summary.csv',encoding='utf-8-sig')
  fig,ax=plt.subplots(figsize=(12,5)); monthly.Quantity.plot(ax=ax); ax.set(title='Monthly quantity sold',ylabel='Quantity',xlabel='Month'); fig.tight_layout(); fig.savefig(str(FIG/'monthly_quantity.png'),dpi=160); plt.close(fig)
  fig,ax=plt.subplots(figsize=(12,5)); monthly.Revenue.plot(ax=ax,color='darkorange'); ax.set(title='Monthly revenue',ylabel='Revenue',xlabel='Month'); fig.tight_layout(); fig.savefig(str(FIG/'monthly_revenue.png'),dpi=160); plt.close(fig)

@@ -5,9 +5,7 @@ __pycache__/
 *$py.class
 
 # Large generated intermediate datasets
-data/processed/transactions_clean.csv
 data/processed/transactions_clean.parquet
-data/processed/product_daily_demand.csv
 data/processed/product_daily_demand.parquet
 data/model/*.parquet
 data/model/predictions/*.parquet

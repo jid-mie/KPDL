@@ -9,9 +9,6 @@ Remediated for strict QA compliance:
      plus a rolling reference from the selected daily model, when available.
 
 Outputs:
-  - data/model/weekly_train.parquet
-  - data/model/weekly_val.parquet
-  - data/model/weekly_test.parquet
   - reports/weekly_modeling_report.json
   - reports/figures/weekly_model_comparison.png
 """
@@ -164,10 +161,6 @@ def main():
     test_df = weekly_df[test_mask].copy()
 
     print(f"Strict Weekly Splits: Train={len(train_df)}, Val={len(val_df)}, Test={len(test_df)}")
-
-    train_df.to_parquet(DATA_MODEL / "weekly_train.parquet", index=False)
-    val_df.to_parquet(DATA_MODEL / "weekly_val.parquet", index=False)
-    test_df.to_parquet(DATA_MODEL / "weekly_test.parquet", index=False)
 
     feature_cols = [
         "Month", "WeekOfYear",

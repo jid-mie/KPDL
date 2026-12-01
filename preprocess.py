@@ -177,9 +177,6 @@ def main() -> None:
 
     clean.to_parquet(OUTPUT_DIR / "transactions_clean.parquet", index=False)
     daily.to_parquet(OUTPUT_DIR / "product_daily_demand.parquet", index=False)
-    # CSV copies allow easy inspection without a parquet reader.
-    clean.to_csv(OUTPUT_DIR / "transactions_clean.csv", index=False, encoding="utf-8-sig")
-    daily.to_csv(OUTPUT_DIR / "product_daily_demand.csv", index=False, encoding="utf-8-sig")
 
     removal_total = sum(row["removed_rows"] for row in removals)
     report = {
@@ -211,7 +208,6 @@ def main() -> None:
         ],
     }
     (REPORT_DIR / "preprocessing_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    pd.DataFrame(removals).to_csv(REPORT_DIR / "preprocessing_removals.csv", index=False, encoding="utf-8-sig")
     print(json.dumps({
         "source_rows": source_rows,
         "clean_transaction_rows": len(clean),

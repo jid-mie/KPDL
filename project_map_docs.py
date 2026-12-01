@@ -129,7 +129,7 @@ def ex_daily_anomalies() -> str:
 
 
 def ex_removals() -> str:
-    data = rows("reports/preprocessing_removals.csv")
+    data = js("reports/preprocessing_report.json")["removal_steps"]
     total = 1_067_371
     cur = total
     body = []
@@ -221,14 +221,6 @@ def ex_product_summary() -> str:
                   [[r["StockCode"], vn(int(r["Transactions"])), vn(int(r["Quantity"])), vn(float(r["Revenue"]), 2)] for r in data[:5]], {1, 2, 3})
             + calc([f"Dòng đầu là <code>M</code> (Manual – điều chỉnh thủ công), không phải hàng hóa: bảng này dùng <b>mọi</b> giao dịch sạch.",
                     f"10% mã đầu = round({len(data)} × 0,1) = {topn} mã; tổng doanh thu của chúng / tổng = {vn(top, 0)} / {vn(tot, 0)} = <b>{pct(top / tot)}</b>"]))
-
-
-def ex_customer() -> str:
-    data = rows("reports/customer_summary.csv")
-    r = data[0]
-    e = js("reports/eda_report.json")
-    return calc([f"Khách {r['CustomerID']}: {r['InvoiceCount']} hóa đơn, {vn(int(r['Quantity']))} đơn vị, doanh thu {vn(float(r['Revenue']), 2)}, mua từ {r['FirstPurchase']} đến {r['LastPurchase']}.",
-                 f"Chỉ có {vn(len(data))} khách đã định danh; {pct(e['customer_id_missing_pct'])} dòng giao dịch không có CustomerID nên không vào bảng này."])
 
 
 def ex_country() -> str:
@@ -416,15 +408,6 @@ COLS_SPLIT = COLS_DAILY + [
     ("IsOutlierDemand", "Cờ ngày bán vượt Q3 + 1,5·IQR của mã — chỉ mô tả"),
     ("TotalActiveDays, TotalQuantitySold, AvgUnitPrice, ProductCluster", "Thống kê toàn kỳ train + nhãn cụm — chỉ mô tả, bị loại khỏi mô hình để tránh rò rỉ"),
 ]
-COLS_WEEKLY = [
-    ("StockCode, WeekStart, WeekEnd", "Khóa: mã × tuần thứ Hai → Chủ nhật (chỉ tuần đủ 7 ngày)"),
-    ("WeeklyDemand", "Tổng DailyDemand 7 ngày — mục tiêu dự báo"),
-    ("UnitPrice, InvoiceCount, ActiveDaysInWeek", "Giá TB, tổng hóa đơn, số ngày có bán trong tuần (chỉ để mô tả)"),
-    ("Lag_1W/2W/4W/8W", "Lượng tuần trước, 2, 4, 8 tuần trước"),
-    ("RollingMean_4W/8W, RollingStd_4W, RollingSum_4W", "Thống kê trượt trên các tuần <b>trước</b>"),
-    ("PriceLag_1W, InvoiceCountLag_1W", "Giá và số hóa đơn của tuần trước"),
-    ("Year, Month, WeekOfYear", "Lịch của WeekStart (Year không dùng làm đặc trưng)"),
-]
 
 def fig(script: str, find: str, n: int, what: str) -> dict:
     return {"what": what, "steps": [{"t": "Đoạn code vẽ biểu đồ này:", "code": (script, find, n)}]}
@@ -459,25 +442,19 @@ DOCS: dict[str, dict] = {
         "read": ["3.488.819 dòng, trong đó 84,81% có DailyDemand = 0.",
                  "Số 0 nghĩa là <i>không ghi nhận bán</i> — dữ liệu không cho biết hết hàng hay không có nhu cầu."],
     },
-    "reports/preprocessing_removals.csv": {
-        "what": "Nhật ký <b>mỗi quy tắc làm sạch đã loại bao nhiêu dòng</b>, theo đúng thứ tự áp dụng.",
+    "reports/preprocessing_report.json": {
+        "what": "Báo cáo tổng hợp tiền xử lý: số dòng qua từng giai đoạn, <b>mỗi quy tắc làm sạch loại bao nhiêu dòng</b>, ngoại lệ mã hàng, giá trị thiếu.",
         "steps": [
             {"t": "Hàm <code>remove()</code> đếm số dòng khớp điều kiện, ghi vào danh sách <code>removals</code>, rồi bỏ các dòng đó.", "code": ("preprocess.py", "    def remove(mask", 5)},
             {"t": "Sáu quy tắc được gọi lần lượt.", "code": ("preprocess.py", 'remove(clean["InvoiceNo"]', 5)},
-            {"t": "Danh sách được ghi ra CSV.", "code": ("preprocess.py", "pd.DataFrame(removals).to_csv", 1)},
+            {"t": "Dict <code>report</code> được dựng ở cuối <code>main()</code> rồi ghi JSON.", "code": ("preprocess.py", "    report = {", 29)},
         ],
-        "columns": [("step", "Tên quy tắc"), ("removed_rows", "Số dòng bị loại ở bước này"), ("percent_of_source", "removed_rows / 1.067.371 × 100")],
-        "example": ex_removals,
-    },
-    "reports/preprocessing_report.json": {
-        "what": "Báo cáo tổng hợp tiền xử lý: số dòng qua từng giai đoạn, ngoại lệ mã hàng, giá trị thiếu.",
-        "steps": [{"t": "Dict <code>report</code> được dựng ở cuối <code>main()</code> rồi ghi JSON.", "code": ("preprocess.py", "    report = {", 29)}],
         "columns": [("source_rows / clean_transaction_rows / product_transaction_rows", "Dòng gốc → sạch → nhánh hàng hóa"),
                     ("daily_demand_rows_including_zero_sales", "Số dòng của bảng sản phẩm × ngày"),
                     ("merchandise_code_exceptions", "Số dòng của từng mã ngoại lệ được giữ/loại"),
-                    ("removal_steps", "Giống preprocessing_removals.csv"),
+                    ("removal_steps", "Từng quy tắc làm sạch theo thứ tự: step, removed_rows, percent_of_source"),
                     ("missing_values_before_cleaning", "Số và % ô trống của từng cột trước khi làm sạch")],
-        "example": ex_preprocess_report,
+        "example": lambda: ex_preprocess_report() + ex_removals(),
     },
     # ------------------------------------------------------------------ eda
     "reports/monthly_sales.csv": {
@@ -503,12 +480,6 @@ DOCS: dict[str, dict] = {
                   {"t": "Tính tỷ trọng doanh thu của 10% mã đầu.", "code": ("eda.py", "topn=", 1)}],
         "columns": [("StockCode", "Mã"), ("Transactions", "Số hóa đơn khác nhau chứa mã"), ("Quantity", "Tổng số lượng"), ("Revenue", "Tổng doanh thu")],
         "example": ex_product_summary,
-    },
-    "reports/customer_summary.csv": {
-        "what": "Tổng hợp <b>theo khách hàng đã định danh</b>, sắp theo doanh thu.",
-        "steps": [{"t": "Bỏ dòng không có CustomerID rồi gom theo khách.", "code": ("eda.py", "identified=tx.dropna", 2)}],
-        "columns": [("CustomerID", "Mã khách"), ("InvoiceCount", "Số hóa đơn"), ("Quantity, Revenue", "Tổng số lượng, doanh thu"), ("FirstPurchase, LastPurchase", "Ngày mua đầu / cuối")],
-        "example": ex_customer,
     },
     "reports/country_summary.csv": {
         "what": "Tổng hợp <b>theo quốc gia</b> và tỷ trọng doanh thu.",
@@ -605,7 +576,7 @@ DOCS: dict[str, dict] = {
             {"t": "Số ngày từ lần bán gần nhất.", "code": ("feature_engineering.py", 'df["_sd"] =', 4)},
             {"t": "Giá: điền xuôi qua ngày không bán, rồi lùi 1 ngày.", "code": ("feature_engineering.py", 'df["_pf"] = df.groupby(g)["UnitPrice"]', 9)},
             {"t": "Cắt theo ngày: ≤ 30/11/2010 là train.", "code": ("feature_engineering.py", 'train = df[df["Date"] <= TRAIN_END]', 3)},
-            {"t": "Thêm thống kê sản phẩm từ train (chỉ mô tả) và ghi file.", "code": ("feature_engineering.py", 'pd.concat([train, val, test], ignore_index=True).sort_values(', 6)},
+            {"t": "Thêm thống kê sản phẩm từ train (chỉ mô tả) và ghi file.", "code": ("feature_engineering.py", "    train, val, test = build_product_features(train, val, test)", 7)},
         ],
         "columns": COLS_SPLIT,
         "read": ["1.192.820 dòng. modeling.py lấy mẫu 250.000 dòng (sau khi bỏ dòng thiếu Lag_1) để huấn luyện."],
@@ -619,11 +590,6 @@ DOCS: dict[str, dict] = {
         "what": "Tập <b>test</b> (01/03/2011 → 09/12/2011) — chỉ dùng để chấm điểm cuối cùng. Cùng cấu trúc với train.",
         "steps": [{"t": "Cắt theo ngày.", "code": ("feature_engineering.py", 'train = df[df["Date"] <= TRAIN_END]', 3)}],
         "columns": COLS_SPLIT, "read": ["928.112 dòng; 81,85% có DailyDemand = 0."],
-    },
-    "data/model/features_full.parquet": {
-        "what": "Gộp train + val + test thành một bảng (cùng cột), sắp theo mã và ngày — tiện để tra cứu.",
-        "steps": [{"t": "Nối 3 tập và ghi.", "code": ("feature_engineering.py", 'pd.concat([train, val, test], ignore_index=True).sort_values(', 3)}],
-        "columns": COLS_SPLIT,
     },
     "reports/feature_engineering_report.json": {
         "what": "Báo cáo bước đặc trưng: lọc mã, cờ ngoại lai, khoảng ngày và số dòng từng tập, phân bố lượng bán, danh sách đặc trưng.",
@@ -641,17 +607,13 @@ DOCS: dict[str, dict] = {
             {"t": "Chuẩn hóa z-score (StandardScaler).", "code": ("clustering.py", "    scaler = StandardScaler()", 2)},
             {"t": "Thử k = 2..8 để vẽ Elbow/Silhouette.", "code": ("clustering.py", "def evaluate_k_range", 14)},
             {"t": "Fit K-Means k = 3, rồi <b>đánh số lại</b> cụm theo AvgDailyDemand tăng dần và gán tên.", "code": ("clustering.py", "    kmeans = KMeans(n_clusters=n_clusters", 20)},
-            {"t": "Ghi parquet + CSV.", "code": ("clustering.py", "clustered_df.to_parquet", 2)},
+            {"t": "Ghi CSV.", "code": ("clustering.py", "clustered_df.to_csv", 1)},
         ],
         "columns": [("StockCode", "Mã hàng"), ("AvgDailyDemand", "Trung bình lượng bán/ngày trên train (kể cả ngày 0)"),
                     ("ActiveDays", "Số ngày có bán trong train"), ("AvgUnitPrice", "Giá trung bình (ngày có bán)"),
                     ("DemandStd", "Độ lệch chuẩn lượng bán/ngày"), ("ProductCluster", "0, 1, 2 (tăng theo mức bán)"), ("ClusterName", "Tên mô tả cụm")],
         "example": ex_clusters,
         "read": ["Nhãn cụm chỉ để <b>mô tả</b>, không đưa vào mô hình dự báo (tránh rò rỉ)."],
-    },
-    "data/processed/product_clusters.parquet": {
-        "what": "Bản parquet của product_clusters.csv (cùng nội dung) — mở bản CSV để xem.",
-        "steps": [{"t": "Ghi parquet + CSV.", "code": ("clustering.py", "clustered_df.to_parquet", 2)}],
     },
     "reports/clustering_report.json": {
         "what": "Kết quả chọn số cụm và hồ sơ từng cụm.",
@@ -695,22 +657,13 @@ DOCS: dict[str, dict] = {
         "example": ex_modeling_report,
     },
     # ------------------------------------------------------------------ weekly
-    "data/model/weekly_train.parquet": {
-        "what": "Tập train <b>theo tuần</b>: mỗi dòng là một mã × một tuần thứ Hai → Chủ nhật đủ 7 ngày.",
-        "steps": [
-            {"t": "Giữ đúng 3.268 mã như dự báo ngày.", "code": ("weekly_forecasting.py", "    train_active = (", 7)},
-            {"t": "Gắn WeekStart (thứ Hai) và WeekEnd.", "code": ("weekly_forecasting.py", 'daily_df["WeekStart"] =', 2)},
-            {"t": "Cộng 7 ngày → WeeklyDemand; bỏ tuần thiếu ngày.", "code": ("weekly_forecasting.py", "    weekly_df = (", 14)},
-            {"t": "Đặc trưng lag/rolling theo tuần, đều lùi ≥ 1 tuần.", "code": ("weekly_forecasting.py", 'weekly_df["Lag_1W"]', 16)},
-            {"t": "Chia: tuần phải nằm <b>trọn</b> trong khoảng của tập.", "code": ("weekly_forecasting.py", "    train_mask = ", 8)},
-        ],
-        "columns": COLS_WEEKLY, "read": ["163.400 dòng."],
-    },
-    "data/model/weekly_val.parquet": {"what": "Tập validation theo tuần (39.216 dòng).", "steps": [{"t": "Chia tập.", "code": ("weekly_forecasting.py", "    train_mask = ", 8)}], "columns": COLS_WEEKLY},
-    "data/model/weekly_test.parquet": {"what": "Tập test theo tuần (127.452 dòng).", "steps": [{"t": "Chia tập.", "code": ("weekly_forecasting.py", "    train_mask = ", 8)}], "columns": COLS_WEEKLY},
     "reports/weekly_modeling_report.json": {
         "what": "So sánh các mô hình dự báo tuần và mốc đối chứng.",
         "steps": [
+            {"t": "Giữ đúng 3.268 mã như dự báo ngày.", "code": ("weekly_forecasting.py", "    train_active = (", 7)},
+            {"t": "Cộng 7 ngày → WeeklyDemand; bỏ tuần thiếu ngày.", "code": ("weekly_forecasting.py", "    weekly_df = (", 14)},
+            {"t": "Đặc trưng lag/rolling theo tuần, đều lùi ≥ 1 tuần.", "code": ("weekly_forecasting.py", 'weekly_df["Lag_1W"]', 16)},
+            {"t": "Chia: tuần phải nằm <b>trọn</b> trong khoảng của tập (bảng tuần chỉ dựng trong bộ nhớ, không ghi ra file).", "code": ("weekly_forecasting.py", "    train_mask = ", 8)},
             {"t": "Mốc: Lag-1W và trung bình 8 tuần.", "code": ("weekly_forecasting.py", 'results["Lag1W_Baseline"]', 8)},
             {"t": "TwoStageWeekly: phân loại + hồi quy, dò ngưỡng trên validation.", "code": ("weekly_forecasting.py", "    w_clf = make_pipeline", 32)},
             {"t": "Ridge, RF, HistGB, XGBoost.", "code": ("weekly_forecasting.py", "    models = {", 24)},

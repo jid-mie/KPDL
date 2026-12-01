@@ -11,7 +11,6 @@ Writes
   data/model/train.parquet      — Training   (2009-12-01 → 2010-11-30)
   data/model/val.parquet        — Validation (2010-12-01 → 2011-02-28)
   data/model/test.parquet       — Test       (2011-03-01 → 2011-12-09)
-  data/model/features_full.parquet
   reports/feature_engineering_report.json
 """
 
@@ -303,9 +302,6 @@ def main() -> None:
 
     # ---- Save outputs ----
     print("     Saving datasets …")
-    pd.concat([train, val, test], ignore_index=True).sort_values(
-        ["StockCode", "Date"], kind="stable"
-    ).to_parquet(OUTPUT_DIR / "features_full.parquet", index=False)
     train.to_parquet(OUTPUT_DIR / "train.parquet", index=False)
     val.to_parquet(OUTPUT_DIR / "val.parquet", index=False)
     test.to_parquet(OUTPUT_DIR / "test.parquet", index=False)
