@@ -141,7 +141,7 @@ function Anomalies() {
             <Table rows={flagged} maxHeight={320} columns={[
               ['Date', 'Ngày', shortDate], [col, 'Giá trị', (v) => vn(v), 'n'], [med, 'Trung vị 28 ngày trước', (v) => vn(v), 'n'],
               ['ratio', 'Tỷ lệ', (v) => vn(v, 2), 'n'], ['InvoiceCount', 'Số hóa đơn', (v) => vn(v), 'n']]} />
-            <Note tone="info">Ví dụ 09/12/2011: cao gấp ~3 lần bình thường vì <b>một dòng hóa đơn 80.995 cái</b> (mã 23843). Cờ nghĩa là “cần xem lại”, dữ liệu không bị tự xóa.</Note>
+            <Note tone="info">Ví dụ 27/09/2010: cao gấp ~8,5 lần bình thường vì <b>hóa đơn sỉ 524174</b> (87.167 đơn vị, 70,6% lượng cả ngày). Cờ nghĩa là “cần xem lại”, dữ liệu không bị tự xóa. Trước đây ngày 09/12/2011 cũng bị cờ vì đơn 80.995 cái — kiểm tra lại thì đơn này bị hủy sau 12 phút, nay đã được loại ở bước làm sạch.</Note>
           </div>
         )
       }}

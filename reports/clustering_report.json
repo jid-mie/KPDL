@@ -8,51 +8,51 @@
   ],
   "selected_k": 3,
   "elbow_inertias": {
-    "2": 9377.06,
-    "3": 6963.45,
-    "4": 4779.77,
-    "5": 4006.94,
-    "6": 3428.27,
-    "7": 2820.09,
-    "8": 2359.1
+    "2": 9396.79,
+    "3": 6948.19,
+    "4": 4764.67,
+    "5": 4008.82,
+    "6": 3392.64,
+    "7": 2802.39,
+    "8": 2338.74
   },
   "silhouette_scores": {
-    "2": 0.6224,
-    "3": 0.5468,
-    "4": 0.554,
-    "5": 0.5327,
-    "6": 0.5408,
-    "7": 0.4348,
-    "8": 0.4549
+    "2": 0.6073,
+    "3": 0.5473,
+    "4": 0.5542,
+    "5": 0.5328,
+    "6": 0.4571,
+    "7": 0.4378,
+    "8": 0.4573
   },
-  "selected_silhouette": 0.5468,
+  "selected_silhouette": 0.5473,
   "cluster_profiles": {
     "cluster_0": {
       "name": "Phổ thông (Nhu cầu thấp - vừa)",
-      "product_count": 2545,
-      "pct_of_total": 77.88,
+      "product_count": 2546,
+      "pct_of_total": 77.91,
       "metrics": {
         "AvgDailyDemand": {
-          "mean": 1.7338,
-          "std": 2.1815,
+          "mean": 1.7286,
+          "std": 2.1753,
           "min": 0.0274,
           "max": 18.063
         },
         "ActiveDays": {
-          "mean": 48.769,
-          "std": 31.0514,
+          "mean": 48.7494,
+          "std": 31.0484,
           "min": 10.0,
           "max": 141.0
         },
         "AvgUnitPrice": {
-          "mean": 4.3242,
-          "std": 9.8568,
+          "mean": 4.3238,
+          "std": 9.8553,
           "min": 0.0959,
           "max": 295.0
         },
         "DemandStd": {
-          "mean": 9.8309,
-          "std": 17.7992,
+          "mean": 9.7696,
+          "std": 17.6589,
           "min": 0.1635,
           "max": 219.9759
         }
@@ -60,30 +60,30 @@
     },
     "cluster_1": {
       "name": "Bán chạy (Nhu cầu trung bình - cao, ổn định)",
-      "product_count": 676,
-      "pct_of_total": 20.69,
+      "product_count": 675,
+      "pct_of_total": 20.65,
       "metrics": {
         "AvgDailyDemand": {
-          "mean": 11.8848,
-          "std": 9.8436,
+          "mean": 11.7897,
+          "std": 9.7255,
           "min": 1.3342,
-          "max": 57.2192
+          "max": 57.1836
         },
         "ActiveDays": {
-          "mean": 179.8506,
-          "std": 47.7167,
+          "mean": 179.877,
+          "std": 47.659,
           "min": 33.0,
           "max": 296.0
         },
         "AvgUnitPrice": {
-          "mean": 3.0283,
-          "std": 2.6287,
+          "mean": 3.0305,
+          "std": 2.6307,
           "min": 0.1662,
           "max": 16.437
         },
         "DemandStd": {
-          "mean": 33.4917,
-          "std": 33.7206,
+          "mean": 32.7362,
+          "std": 32.8177,
           "min": 3.0424,
           "max": 251.5186
         }
@@ -95,28 +95,28 @@
       "pct_of_total": 1.44,
       "metrics": {
         "AvgDailyDemand": {
-          "mean": 58.1865,
-          "std": 37.6948,
+          "mean": 58.0934,
+          "std": 37.5823,
           "min": 15.5205,
-          "max": 160.2411
+          "max": 159.9123
         },
         "ActiveDays": {
-          "mean": 129.1915,
-          "std": 105.1123,
+          "mean": 129.1489,
+          "std": 105.1192,
           "min": 17.0,
           "max": 298.0
         },
         "AvgUnitPrice": {
-          "mean": 1.2505,
-          "std": 1.3721,
+          "mean": 1.2553,
+          "std": 1.3909,
           "min": 0.1164,
-          "max": 6.5522
+          "max": 6.7731
         },
         "DemandStd": {
-          "mean": 359.8972,
-          "std": 210.398,
-          "min": 83.8011,
-          "max": 1049.8503
+          "mean": 359.7003,
+          "std": 210.5897,
+          "min": 83.7912,
+          "max": 1049.8513
         }
       }
     }

@@ -5,10 +5,10 @@
     "Year 2010-2011"
   ],
   "source_rows": 1067371,
-  "clean_transaction_rows": 1007913,
-  "product_transaction_rows": 1003246,
-  "daily_demand_rows_including_zero_sales": 3488819,
-  "service_or_fee_rows_excluded_from_demand_branch": 4667,
+  "clean_transaction_rows": 1006556,
+  "product_transaction_rows": 1001968,
+  "daily_demand_rows_including_zero_sales": 3485124,
+  "service_or_fee_rows_excluded_from_demand_branch": 4588,
   "merchandise_code_exceptions": {
     "included": {
       "DCGSSBOY": 21,
@@ -32,6 +32,11 @@
       "percent_of_source": 1.8264
     },
     {
+      "step": "sale_cancelled_within_24h",
+      "removed_rows": 1410,
+      "percent_of_source": 0.1321
+    },
+    {
       "step": "negative_quantity",
       "removed_rows": 3457,
       "percent_of_source": 0.3239
@@ -43,8 +48,8 @@
     },
     {
       "step": "exact_duplicate",
-      "removed_rows": 33757,
-      "percent_of_source": 3.1626
+      "removed_rows": 33704,
+      "percent_of_source": 3.1577
     },
     {
       "step": "unresolved_product_description_or_code",
@@ -57,7 +62,7 @@
       "percent_of_source": 0.0
     }
   ],
-  "total_removed_by_quality_steps": 59458,
+  "total_removed_by_quality_steps": 60815,
   "missing_values_before_cleaning": {
     "InvoiceNo": {
       "count": 0,
@@ -98,6 +103,7 @@
     "end": "2011-12-09"
   },
   "notes": [
+    "Sales fully reversed by a matching cancellation (same customer, stock code and quantity) within 24 hours are removed as order-entry corrections; later cancellations are treated as returns and the original sale is kept.",
     "Customer ID is retained as nullable and is not imputed.",
     "Demand aggregation uses the merchandise code heuristic with verified exceptions for goods, fees, vouchers, adjustments and test codes.",
     "Zero-sales days are explicitly represented; UnitPrice remains null on those days.",

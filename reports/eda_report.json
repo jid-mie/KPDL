@@ -1,27 +1,27 @@
 {
-  "rows": 1007913,
-  "products": 4745,
-  "customers": 5878,
+  "rows": 1006556,
+  "products": 4740,
+  "customers": 5869,
   "countries": 43,
   "date_range": [
     "2009-12-01",
     "2011-12-09"
   ],
   "quantity_distribution": {
-    "count": 1007913.0,
-    "mean": 11.117177772287887,
-    "std": 128.47002535445802,
+    "count": 1006556.0,
+    "mean": 10.919355704004547,
+    "std": 67.25243062285386,
     "min": 1.0,
     "50%": 4.0,
     "90%": 24.0,
-    "95%": 31.0,
-    "99%": 108.0,
-    "max": 80995.0
+    "95%": 30.0,
+    "99%": 100.0,
+    "max": 19152.0
   },
   "unit_price_distribution": {
-    "count": 1007913.0,
-    "mean": 4.074251863008017,
-    "std": 50.43045432750985,
+    "count": 1006556.0,
+    "mean": 4.018761596970263,
+    "std": 47.55859993636555,
     "min": 0.001,
     "50%": 2.1,
     "90%": 7.95,
@@ -31,16 +31,10 @@
   },
   "top_10_products_by_revenue": [
     {
-      "StockCode": "M",
-      "Transactions": 788,
-      "Quantity": 9634,
-      "Revenue": 339241.29
-    },
-    {
       "StockCode": "22423",
-      "Transactions": 3918,
-      "Quantity": 26478,
-      "Revenue": 330590.32
+      "Transactions": 3902,
+      "Quantity": 26288,
+      "Revenue": 328434.22
     },
     {
       "StockCode": "DOT",
@@ -49,214 +43,220 @@
       "Revenue": 309854.11
     },
     {
+      "StockCode": "M",
+      "Transactions": 731,
+      "Quantity": 9456,
+      "Revenue": 284308.88
+    },
+    {
       "StockCode": "85123A",
-      "Transactions": 5464,
-      "Quantity": 94719,
-      "Revenue": 261168.73
+      "Transactions": 5460,
+      "Quantity": 93791,
+      "Revenue": 258797.53
     },
     {
       "StockCode": "85099B",
-      "Transactions": 4013,
-      "Quantity": 97176,
-      "Revenue": 182680.98
-    },
-    {
-      "StockCode": "23843",
-      "Transactions": 1,
-      "Quantity": 80995,
-      "Revenue": 168469.6
+      "Transactions": 4004,
+      "Quantity": 96420,
+      "Revenue": 181354.05
     },
     {
       "StockCode": "47566",
-      "Transactions": 2674,
-      "Quantity": 28200,
-      "Revenue": 148318.28
+      "Transactions": 2672,
+      "Quantity": 28190,
+      "Revenue": 148270.58000000002
     },
     {
       "StockCode": "84879",
-      "Transactions": 2807,
-      "Quantity": 80082,
-      "Revenue": 129324.49
+      "Transactions": 2802,
+      "Quantity": 79861,
+      "Revenue": 128989.4
     },
     {
       "StockCode": "POST",
-      "Transactions": 1851,
-      "Quantity": 5363,
-      "Revenue": 125682.42
+      "Transactions": 1834,
+      "Quantity": 5309,
+      "Revenue": 124506.34
     },
     {
       "StockCode": "22086",
-      "Transactions": 2018,
-      "Quantity": 35084,
-      "Revenue": 117760.29000000001
+      "Transactions": 2013,
+      "Quantity": 34797,
+      "Revenue": 117025.64
+    },
+    {
+      "StockCode": "79321",
+      "Transactions": 1131,
+      "Quantity": 15740,
+      "Revenue": 80104.93000000001
     }
   ],
-  "top_10pct_products_revenue_share": 0.6316949749124426,
-  "customer_id_missing_pct": 0.22669416904038345,
-  "identified_customer_count": 5878,
+  "top_10pct_products_revenue_share": 0.6260635321469311,
+  "customer_id_missing_pct": 0.22699978938081936,
+  "identified_customer_count": 5869,
   "customer_revenue_quantiles": {
-    "0.0": 2.95,
-    "0.25": 342.28,
-    "0.5": 867.74,
-    "0.75": 2248.305,
-    "0.9": 5465.741000000001,
-    "0.99": 29205.900999999645,
-    "1.0": 580987.04
+    "0.0": 2.9,
+    "0.25": 341.59,
+    "0.5": 865.1700000000001,
+    "0.75": 2243.09,
+    "0.9": 5394.227999999999,
+    "0.99": 27246.22479999999,
+    "1.0": 579704.64
   },
   "top_10_customers_by_revenue": [
     {
       "CustomerID": 18102,
       "InvoiceCount": 145,
-      "Quantity": 181645,
-      "Revenue": 580987.04,
+      "Quantity": 181365,
+      "Revenue": 579704.64,
       "FirstPurchase": "2009-12-01 00:00:00",
       "LastPurchase": "2011-12-09 00:00:00"
     },
     {
       "CustomerID": 14646,
-      "InvoiceCount": 151,
-      "Quantity": 367193,
-      "Revenue": 528602.52,
+      "InvoiceCount": 150,
+      "Quantity": 367183,
+      "Revenue": 528422.52,
       "FirstPurchase": "2009-12-02 00:00:00",
       "LastPurchase": "2011-12-08 00:00:00"
     },
     {
       "CustomerID": 14156,
-      "InvoiceCount": 156,
-      "Quantity": 164325,
-      "Revenue": 313437.62,
+      "InvoiceCount": 153,
+      "Quantity": 164053,
+      "Revenue": 309437.26,
       "FirstPurchase": "2009-12-01 00:00:00",
       "LastPurchase": "2011-11-30 00:00:00"
     },
     {
       "CustomerID": 14911,
-      "InvoiceCount": 398,
-      "Quantity": 147972,
-      "Revenue": 291420.81,
+      "InvoiceCount": 391,
+      "Quantity": 143683,
+      "Revenue": 280575.71,
       "FirstPurchase": "2009-12-01 00:00:00",
       "LastPurchase": "2011-12-08 00:00:00"
     },
     {
       "CustomerID": 17450,
-      "InvoiceCount": 51,
-      "Quantity": 83914,
-      "Revenue": 244784.25,
+      "InvoiceCount": 50,
+      "Quantity": 80398,
+      "Revenue": 234633.81,
       "FirstPurchase": "2010-09-27 00:00:00",
       "LastPurchase": "2011-12-01 00:00:00"
     },
     {
       "CustomerID": 13694,
-      "InvoiceCount": 143,
-      "Quantity": 188201,
-      "Revenue": 195640.69,
+      "InvoiceCount": 142,
+      "Quantity": 186981,
+      "Revenue": 194677.69,
       "FirstPurchase": "2009-12-04 00:00:00",
       "LastPurchase": "2011-12-06 00:00:00"
     },
     {
       "CustomerID": 17511,
-      "InvoiceCount": 60,
-      "Quantity": 117174,
-      "Revenue": 172132.87,
+      "InvoiceCount": 59,
+      "Quantity": 115774,
+      "Revenue": 169626.87,
       "FirstPurchase": "2009-12-02 00:00:00",
       "LastPurchase": "2011-12-07 00:00:00"
     },
     {
-      "CustomerID": 16446,
-      "InvoiceCount": 2,
-      "Quantity": 80997,
-      "Revenue": 168472.5,
-      "FirstPurchase": "2011-05-18 00:00:00",
-      "LastPurchase": "2011-12-09 00:00:00"
+      "CustomerID": 12415,
+      "InvoiceCount": 27,
+      "Quantity": 91350,
+      "Revenue": 144299.72,
+      "FirstPurchase": "2010-06-30 00:00:00",
+      "LastPurchase": "2011-11-15 00:00:00"
     },
     {
       "CustomerID": 16684,
-      "InvoiceCount": 55,
-      "Quantity": 104810,
-      "Revenue": 147142.77,
+      "InvoiceCount": 54,
+      "Quantity": 102998,
+      "Revenue": 144129.77,
       "FirstPurchase": "2009-12-07 00:00:00",
       "LastPurchase": "2011-12-05 00:00:00"
     },
     {
-      "CustomerID": 12415,
-      "InvoiceCount": 28,
-      "Quantity": 91447,
-      "Revenue": 144458.37,
-      "FirstPurchase": "2010-06-30 00:00:00",
-      "LastPurchase": "2011-11-15 00:00:00"
+      "CustomerID": 15061,
+      "InvoiceCount": 126,
+      "Quantity": 74136,
+      "Revenue": 126236.38,
+      "FirstPurchase": "2009-12-01 00:00:00",
+      "LastPurchase": "2011-12-06 00:00:00"
     }
   ],
   "country_top_10_by_revenue": [
     {
       "Country": "United Kingdom",
-      "Transactions": 36535,
-      "Customers": 5350,
-      "Quantity": 9187753,
-      "Revenue": 17410196.117,
-      "RevenueShare": 0.8502624862197687
+      "Transactions": 36412,
+      "Customers": 5342,
+      "Quantity": 8980456,
+      "Revenue": 17004449.957,
+      "RevenueShare": 0.8488518526042258
     },
     {
       "Country": "EIRE",
-      "Transactions": 626,
+      "Transactions": 616,
       "Customers": 5,
-      "Quantity": 336329,
-      "Revenue": 658767.31,
-      "RevenueShare": 0.03217224706009952
+      "Quantity": 331768,
+      "Revenue": 643921.85,
+      "RevenueShare": 0.03214418912032089
     },
     {
       "Country": "Netherlands",
-      "Transactions": 228,
+      "Transactions": 227,
       "Customers": 22,
-      "Quantity": 383879,
-      "Revenue": 554038.09,
-      "RevenueShare": 0.02705758170086741
+      "Quantity": 383868,
+      "Revenue": 553840.09,
+      "RevenueShare": 0.027647362168833907
     },
     {
       "Country": "Germany",
-      "Transactions": 789,
+      "Transactions": 785,
       "Customers": 107,
-      "Quantity": 225154,
-      "Revenue": 425019.711,
-      "RevenueShare": 0.02075670565332711
+      "Quantity": 225124,
+      "Revenue": 423298.241,
+      "RevenueShare": 0.021130792056525446
     },
     {
       "Country": "France",
-      "Transactions": 622,
+      "Transactions": 618,
       "Customers": 95,
-      "Quantity": 271901,
-      "Revenue": 350456.09,
-      "RevenueShare": 0.017115238931932536
+      "Quantity": 270896,
+      "Revenue": 347899.99,
+      "RevenueShare": 0.01736695698945104
     },
     {
       "Country": "Australia",
-      "Transactions": 95,
+      "Transactions": 92,
       "Customers": 15,
-      "Quantity": 103759,
-      "Revenue": 169283.46,
-      "RevenueShare": 0.008267303516181568
+      "Quantity": 103605,
+      "Revenue": 168981.86,
+      "RevenueShare": 0.008435472201702097
     },
     {
       "Country": "Spain",
       "Transactions": 154,
       "Customers": 41,
-      "Quantity": 50307,
-      "Revenue": 108332.49,
-      "RevenueShare": 0.005290638409054875
+      "Quantity": 50305,
+      "Revenue": 108276.49,
+      "RevenueShare": 0.005405096863609355
     },
     {
       "Country": "Switzerland",
-      "Transactions": 93,
+      "Transactions": 89,
       "Customers": 22,
-      "Quantity": 52762,
-      "Revenue": 100685.59,
-      "RevenueShare": 0.004917186429411449
+      "Quantity": 52562,
+      "Revenue": 100248.44,
+      "RevenueShare": 0.005004341465314683
     },
     {
       "Country": "Sweden",
-      "Transactions": 105,
+      "Transactions": 103,
       "Customers": 19,
-      "Quantity": 88633,
-      "Revenue": 91869.82,
-      "RevenueShare": 0.004486650296000376
+      "Quantity": 88590,
+      "Revenue": 90686.98,
+      "RevenueShare": 0.0045270391676734655
     },
     {
       "Country": "Denmark",
@@ -264,18 +264,18 @@
       "Customers": 12,
       "Quantity": 237471,
       "Revenue": 68580.69,
-      "RevenueShare": 0.00334927806638143
+      "RevenueShare": 0.003423506547203049
     }
   ],
-  "country_revenue_concentration_top_3": 0.9094923149807356,
+  "country_revenue_concentration_top_3": 0.9086434038933806,
   "monthly_rows": 25,
   "weekly_rows": 106,
   "monthly_quantity_peak": {
     "period": "2011-11",
-    "quantity": 751377
+    "quantity": 745764
   },
   "monthly_revenue_peak": {
     "period": "2011-11",
-    "revenue": 1503866.78
+    "revenue": 1493884.71
   }
 }

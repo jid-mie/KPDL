@@ -30,242 +30,242 @@
     {
       "model": "TwoStageDemand",
       "validation": {
-        "MAE": 2.87232,
-        "RMSE": 25.96289,
-        "WAPE": 0.93655,
-        "R2": 0.06618
+        "MAE": 2.87168,
+        "RMSE": 25.99216,
+        "WAPE": 0.93847,
+        "R2": 0.05989
       },
-      "sale_probability_threshold": 0.75,
+      "sale_probability_threshold": 0.8,
       "probabilistic_expected_demand_validation": {
-        "MAE": 3.10426,
-        "RMSE": 25.76295,
-        "WAPE": 1.01218,
-        "R2": 0.08051
+        "MAE": 3.0935,
+        "RMSE": 25.72712,
+        "WAPE": 1.01096,
+        "R2": 0.07896
       }
     },
     {
       "model": "LinearRegression",
       "validation": {
-        "MAE": 5.59472,
-        "RMSE": 26.0327,
-        "WAPE": 1.82422,
-        "R2": 0.06115
+        "MAE": 5.53774,
+        "RMSE": 25.98179,
+        "WAPE": 1.80975,
+        "R2": 0.06064
       }
     },
     {
       "model": "RandomForest",
       "validation": {
-        "MAE": 6.06941,
-        "RMSE": 29.94083,
-        "WAPE": 1.979,
-        "R2": -0.2419
+        "MAE": 6.02558,
+        "RMSE": 29.96676,
+        "WAPE": 1.96917,
+        "R2": -0.24961
       }
     },
     {
       "model": "HistGradientBoosting",
       "validation": {
-        "MAE": 3.06125,
-        "RMSE": 27.0073,
+        "MAE": 3.05428,
+        "RMSE": 26.94695,
         "WAPE": 0.99815,
-        "R2": -0.01046
+        "R2": -0.01045
       }
     },
     {
       "model": "XGBoost",
       "validation": {
-        "MAE": 5.63096,
-        "RMSE": 35.2133,
-        "WAPE": 1.83603,
-        "R2": -0.7178
+        "MAE": 5.70147,
+        "RMSE": 36.50204,
+        "WAPE": 1.86325,
+        "R2": -0.85408
       }
     }
   ],
   "selected_model": "TwoStageDemand",
-  "sale_probability_threshold": 0.75,
+  "sale_probability_threshold": 0.8,
   "threshold_search_validation": [
     {
       "threshold": 0.1,
       "metrics": {
-        "MAE": 3.98064,
-        "RMSE": 25.73153,
-        "WAPE": 1.29793,
-        "R2": 0.08275
+        "MAE": 3.96735,
+        "RMSE": 25.69609,
+        "WAPE": 1.29654,
+        "R2": 0.08118
       }
     },
     {
       "threshold": 0.15,
       "metrics": {
-        "MAE": 3.75427,
-        "RMSE": 25.71725,
-        "WAPE": 1.22412,
-        "R2": 0.08377
+        "MAE": 3.73984,
+        "RMSE": 25.68147,
+        "WAPE": 1.22219,
+        "R2": 0.08223
       }
     },
     {
       "threshold": 0.2,
       "metrics": {
-        "MAE": 3.57871,
-        "RMSE": 25.71021,
-        "WAPE": 1.16688,
-        "R2": 0.08427
+        "MAE": 3.56117,
+        "RMSE": 25.67649,
+        "WAPE": 1.1638,
+        "R2": 0.08258
       }
     },
     {
       "threshold": 0.25,
       "metrics": {
-        "MAE": 3.4364,
-        "RMSE": 25.71212,
-        "WAPE": 1.12047,
-        "R2": 0.08413
+        "MAE": 3.41552,
+        "RMSE": 25.67778,
+        "WAPE": 1.1162,
+        "R2": 0.08249
       }
     },
     {
       "threshold": 0.3,
       "metrics": {
-        "MAE": 3.31891,
-        "RMSE": 25.71515,
-        "WAPE": 1.08217,
-        "R2": 0.08391
+        "MAE": 3.29882,
+        "RMSE": 25.68564,
+        "WAPE": 1.07806,
+        "R2": 0.08193
       }
     },
     {
       "threshold": 0.35,
       "metrics": {
-        "MAE": 3.21961,
-        "RMSE": 25.72389,
-        "WAPE": 1.04979,
-        "R2": 0.08329
+        "MAE": 3.20052,
+        "RMSE": 25.69528,
+        "WAPE": 1.04594,
+        "R2": 0.08124
       }
     },
     {
       "threshold": 0.4,
       "metrics": {
-        "MAE": 3.13415,
-        "RMSE": 25.73358,
-        "WAPE": 1.02192,
-        "R2": 0.0826
+        "MAE": 3.11611,
+        "RMSE": 25.69898,
+        "WAPE": 1.01835,
+        "R2": 0.08098
       }
     },
     {
       "threshold": 0.45,
       "metrics": {
-        "MAE": 3.0655,
-        "RMSE": 25.74899,
-        "WAPE": 0.99954,
-        "R2": 0.0815
+        "MAE": 3.04805,
+        "RMSE": 25.71909,
+        "WAPE": 0.99611,
+        "R2": 0.07954
       }
     },
     {
       "threshold": 0.5,
       "metrics": {
-        "MAE": 3.00404,
-        "RMSE": 25.75861,
-        "WAPE": 0.9795,
-        "R2": 0.08082
+        "MAE": 2.99295,
+        "RMSE": 25.73813,
+        "WAPE": 0.9781,
+        "R2": 0.07817
       }
     },
     {
       "threshold": 0.55,
       "metrics": {
-        "MAE": 2.95924,
-        "RMSE": 25.78874,
-        "WAPE": 0.96489,
-        "R2": 0.07866
+        "MAE": 2.94973,
+        "RMSE": 25.75946,
+        "WAPE": 0.96398,
+        "R2": 0.07664
       }
     },
     {
       "threshold": 0.6,
       "metrics": {
-        "MAE": 2.91951,
-        "RMSE": 25.82075,
-        "WAPE": 0.95194,
-        "R2": 0.07638
+        "MAE": 2.91567,
+        "RMSE": 25.78848,
+        "WAPE": 0.95285,
+        "R2": 0.07456
       }
     },
     {
       "threshold": 0.65,
       "metrics": {
-        "MAE": 2.89226,
-        "RMSE": 25.85701,
-        "WAPE": 0.94305,
-        "R2": 0.07378
+        "MAE": 2.89178,
+        "RMSE": 25.82059,
+        "WAPE": 0.94504,
+        "R2": 0.07226
       }
     },
     {
       "threshold": 0.7,
       "metrics": {
-        "MAE": 2.87995,
-        "RMSE": 25.90248,
-        "WAPE": 0.93904,
-        "R2": 0.07052
+        "MAE": 2.87695,
+        "RMSE": 25.88095,
+        "WAPE": 0.9402,
+        "R2": 0.06791
       }
     },
     {
       "threshold": 0.75,
       "metrics": {
-        "MAE": 2.87232,
-        "RMSE": 25.96289,
-        "WAPE": 0.93655,
-        "R2": 0.06618
+        "MAE": 2.87305,
+        "RMSE": 25.93704,
+        "WAPE": 0.93892,
+        "R2": 0.06387
       }
     },
     {
       "threshold": 0.8,
       "metrics": {
-        "MAE": 2.87294,
-        "RMSE": 26.06201,
-        "WAPE": 0.93675,
-        "R2": 0.05903
+        "MAE": 2.87168,
+        "RMSE": 25.99216,
+        "WAPE": 0.93847,
+        "R2": 0.05989
       }
     },
     {
       "threshold": 0.85,
       "metrics": {
-        "MAE": 2.88363,
-        "RMSE": 26.14435,
-        "WAPE": 0.94024,
-        "R2": 0.05308
+        "MAE": 2.88348,
+        "RMSE": 26.09704,
+        "WAPE": 0.94233,
+        "R2": 0.05228
       }
     },
     {
       "threshold": 0.9,
       "metrics": {
-        "MAE": 2.91009,
-        "RMSE": 26.27105,
-        "WAPE": 0.94887,
-        "R2": 0.04388
+        "MAE": 2.90569,
+        "RMSE": 26.21265,
+        "WAPE": 0.94959,
+        "R2": 0.04387
       }
     }
   ],
   "test_metrics": {
-    "MAE": 3.24388,
-    "RMSE": 25.27408,
-    "WAPE": 0.9005,
-    "R2": 0.10117
+    "MAE": 3.24477,
+    "RMSE": 25.2271,
+    "WAPE": 0.90448,
+    "R2": 0.09539
   },
   "zero_baseline_validation_metrics": {
-    "MAE": 3.06691,
-    "RMSE": 27.0416,
+    "MAE": 3.05995,
+    "RMSE": 26.98133,
     "WAPE": 1.0,
     "R2": -0.01303
   },
   "zero_baseline_test_metrics": {
-    "MAE": 3.60232,
-    "RMSE": 26.90089,
+    "MAE": 3.58743,
+    "RMSE": 26.7654,
     "WAPE": 1.0,
-    "R2": -0.01826
+    "R2": -0.01829
   },
   "lag1_baseline_validation_metrics": {
-    "MAE": 4.62914,
-    "RMSE": 36.13509,
-    "WAPE": 1.50938,
-    "R2": -0.80891
+    "MAE": 4.62111,
+    "RMSE": 36.08508,
+    "WAPE": 1.51019,
+    "R2": -0.81197
   },
   "lag1_baseline_test_metrics": {
-    "MAE": 5.23882,
-    "RMSE": 34.60687,
-    "WAPE": 1.45429,
-    "R2": -0.68519
+    "MAE": 5.21507,
+    "RMSE": 34.42957,
+    "WAPE": 1.45371,
+    "R2": -0.68496
   },
   "metrics_definition": {
     "MAE": "mean absolute error",
@@ -281,11 +281,11 @@
     "WAPE above 1 means aggregate absolute error is larger than aggregate actual demand."
   ],
   "prediction_artifact": {
-    "sha256": "1955f6cf80355448b061405d5f7f06edf0a1e3130794d0597a267e5c0b609722",
+    "sha256": "ba001a1ac0621a3f4f94ab18a34bd50d8ceebc9b2078a14caee1f2af41e3aa6f",
     "split_sha256": {
-      "train": "c1a0b018d4432716d55a569e2077167e515c10c2f5b648df475362e3516738ce",
-      "val": "e38cdc4247bd1beea7dca7fa7494dfe9916292389d1ae37e0d45bacbd104a7a4",
-      "test": "c02a4e8b1427e40de13f375afe29a59fa179217ad52613a02b95be12d5d32b15"
+      "train": "954a746c07264f9c571fca87d3226f41f1796919913951db8dbbeaaf45c84579",
+      "val": "037f065162b624f925bc7b6ffb4d67132fa4dd78ab95d1b9f440e7ff387e9b57",
+      "test": "6ab740b39fff584030ba71fdd4a01fc141db6706f30fdca12a860f8bb0b3ed6d"
     }
   }
 }

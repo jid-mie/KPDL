@@ -214,3 +214,8 @@ tr.flag td { background: var(--red-bg); }
 .cl.dim { opacity: .45; }
 .tk-k { color: #ff9e64; font-weight: 600; } .tk-s { color: #9ece6a; } .tk-c { color: #7a8699; font-style: italic; } .tk-n { color: #e0af68; }
 @media (max-width: 1000px) { .algo-grid { grid-template-columns: 1fr; } .modal-backdrop { padding: 8px; } }
+/* Khung code trong popup: không tràn ra ngoài, tự cuộn ngang bên trong */
+.algo-grid > section { min-width: 0; }
+.codeview { max-width: 100%; }
+.codeview pre > .cl { min-width: max-content; }
+.modal-body { overflow-x: hidden; }

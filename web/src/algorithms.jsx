@@ -9,22 +9,24 @@ const Calc = ({ children }) => <div className="algo-calc">{children}</div>
 export const ALGOS = [
   {
     id: 'clean', icon: '🧹', name: 'Làm sạch dữ liệu', where: 'preprocess.py · main() → remove()', page: 'preprocess',
-    idea: 'Loại các dòng không phải giao dịch bán hợp lệ bằng 6 quy tắc chạy lần lượt; mỗi quy tắc ghi lại đã loại bao nhiêu dòng.',
-    remember: 'Hủy → Âm → Giá ≤ 0 → Trùng → Không rõ mã → Thiếu trường',
+    idea: 'Loại các dòng không phải giao dịch bán hợp lệ bằng 7 quy tắc chạy lần lượt; mỗi quy tắc ghi lại đã loại bao nhiêu dòng.',
+    remember: 'Hủy → Đặt rồi hủy 24h → Âm → Giá ≤ 0 → Trùng → Không rõ mã → Thiếu trường',
     steps: [
       ['Hàm remove(mask, tên)', 'Đếm số dòng khớp điều kiện, ghi vào nhật ký removals, rồi bỏ các dòng đó. Mọi quy tắc đều đi qua hàm này.'],
       ['Hóa đơn hủy', 'Số hóa đơn bắt đầu bằng “C” → bỏ 19.494 dòng.'],
+      ['Đơn đặt rồi hủy trong 24 giờ', 'Dòng bán có dòng hủy cùng khách, cùng mã, cùng số lượng trong 24 giờ sau → bỏ 1.410 dòng (gồm đơn 74.215 và 80.995 cái hủy sau 16 và 12 phút). Hủy muộn hơn coi là trả hàng, giữ lại.'],
       ['Số lượng âm', 'Quantity < 0 (trả hàng, điều chỉnh kho) → bỏ 3.457 dòng.'],
       ['Giá ≤ 0', 'UnitPrice ≤ 0 (quà tặng, ghi sai) → bỏ 2.750 dòng.'],
-      ['Trùng hoàn toàn', 'Hai dòng giống hệt mọi cột → giữ dòng đầu, bỏ 33.757 dòng.'],
+      ['Trùng hoàn toàn', 'Hai dòng giống hệt mọi cột → giữ dòng đầu, bỏ 33.704 dòng.'],
       ['Mô tả thiếu', 'Điền bằng mô tả phổ biến nhất của cùng mã; mã không xác định được thì bỏ (thực tế 0 dòng).'],
     ],
-    code: [{ file: 'preprocess.py', find: '    def remove(mask', n: 17, marks: [
+    code: [{ file: 'preprocess.py', find: '    def remove(mask', n: 21, marks: [
       { from: 'def remove', to: 'clean = clean.loc', step: 1 },
-      { from: 'startswith("C"', step: 2 }, { from: '.lt(0)', step: 3 }, { from: '.le(0)', step: 4 },
-      { from: 'duplicate_mask', to: 'exact_duplicate', step: 5 }, { from: 'Fill missing descriptions', to: 'description_by_code', step: 6 },
+      { from: 'reversed_sale = ', step: 3 }, { from: 'startswith("C"', step: 2 }, { from: 'sale_cancelled_within_24h', step: 3 },
+      { from: '.lt(0)', step: 4 }, { from: '.le(0)', step: 5 },
+      { from: 'duplicate_mask', to: 'exact_duplicate', step: 6 }, { from: 'Fill missing descriptions', to: 'description_by_code', step: 7 },
     ] }],
-    example: <Calc>1.067.371 dòng gốc − 59.458 dòng lỗi = <b>1.007.913</b> giao dịch sạch (loại 5,57%).<br />Các bước chạy <b>tuần tự</b>: mỗi bước chỉ xét những dòng còn lại sau bước trước, nên tổng số dòng bị loại không bị đếm trùng.</Calc>,
+    example: <Calc>1.067.371 dòng gốc − 60.815 dòng lỗi = <b>1.006.556</b> giao dịch sạch (loại 5,70%).<br />Các bước chạy <b>tuần tự</b>: mỗi bước chỉ xét những dòng còn lại sau bước trước, nên tổng số dòng bị loại không bị đếm trùng.</Calc>,
     qa: [
       ['Vì sao các quy tắc chạy theo thứ tự?', 'Để mỗi dòng chỉ bị tính ở một quy tắc. Nhật ký cộng lại đúng bằng tổng số dòng bị loại, dễ kiểm tra.'],
       ['CustomerID thiếu 22,7% sao không điền?', 'Bài toán dự báo theo mã hàng, không dùng khách hàng làm đầu vào. Điền mã khách là bịa dữ liệu.'],
@@ -36,7 +38,7 @@ export const ALGOS = [
     remember: 'Gom → Lấp lưới → Điền 0 (giá để trống)',
     steps: [
       ['Gom theo (mã, ngày)', 'Cộng số lượng, lấy giá trung bình, đếm số hóa đơn khác nhau.'],
-      ['Tạo lưới đầy đủ', 'Tích của mọi mã với mọi ngày trong kỳ: 4.721 mã × 739 ngày = 3.488.819 ô.'],
+      ['Tạo lưới đầy đủ', 'Tích của mọi mã với mọi ngày trong kỳ: 4.716 mã × 739 ngày = 3.485.124 ô.'],
       ['Điền 0', 'Ô không có giao dịch → DailyDemand = 0, InvoiceCount = 0.'],
       ['Giá để trống', 'Ngày không bán thì không có giá → UnitPrice trống, không bịa giá.'],
       ['Thêm cột lịch', 'Năm, tháng, ngày, thứ trong tuần, tuần trong năm.'],
@@ -71,7 +73,7 @@ export const ALGOS = [
       { from: 'df["_s"] = demand.shift(1)', to: 'RollingMean_', step: 3 }, { from: 'RollingSum_7', to: 'RollingStd_28', step: 4 },
       { from: 'df["_sd"]', to: 'DaysSinceLastSale', step: 5 },
     ] }],
-    example: <Calc>Mã 85123A, ngày t = 11/05/2011 (đáp án y = 120, <b>không</b> được dùng):<br />Lag_1 = 161 (ngày 10/05) · Lag_7 = 85 (ngày 04/05)<br />RollingSum_7 = 1.204 → RollingMean_7 = 1.204 / 7 = <b>172</b><br />Trang “3 · Đặc trưng” tính lại 10/10 đặc trưng từ quá khứ: đều khớp file.</Calc>,
+    example: <Calc>Mã 85123A, ngày t = 11/05/2011 (đáp án y = 108, <b>không</b> được dùng):<br />Lag_1 = 161 (ngày 10/05) · Lag_7 = 85 (ngày 04/05)<br />RollingSum_7 = 1.204 → RollingMean_7 = 1.204 / 7 = <b>172</b><br />Trang “3 · Đặc trưng” tính lại 10/10 đặc trưng từ quá khứ: đều khớp file.</Calc>,
     qa: [
       ['Rò rỉ dữ liệu là gì? Sao biết dự án không bị?', 'Là khi đặc trưng chứa thông tin của chính ngày cần đoán. Mọi đặc trưng đều shift ≥ 1; giao diện tính lại từ quá khứ và khớp 100%.'],
       ['Sao tính trên chuỗi 2 năm rồi mới chia tập?', 'Để đầu tập validation vẫn có Lag_7 lấy từ cuối train — đó là quá khứ thật, ngoài đời cũng biết được.'],
@@ -83,7 +85,7 @@ export const ALGOS = [
     remember: 'Học quá khứ · chọn ở giữa · chấm tương lai',
     steps: [
       ['Đếm ngày bán trong train', 'Chỉ nhìn các ngày ≤ 30/11/2010 có lượng bán > 0.'],
-      ['Giữ mã đủ dày', '≥ 10 ngày bán → giữ 3.268 / 4.721 mã.'],
+      ['Giữ mã đủ dày', '≥ 10 ngày bán → giữ 3.268 / 4.716 mã.'],
       ['Cắt theo ngày', 'Train ≤ 30/11/2010 < Validation ≤ 28/02/2011 < Test.'],
       ['Vai trò mỗi tập', 'Train để học · Validation để chọn mô hình và ngưỡng · Test chỉ chấm điểm một lần.'],
     ],
@@ -115,7 +117,7 @@ export const ALGOS = [
         { from: 'scaler = StandardScaler', to: 'fit_transform', step: 2 }, { from: 'evaluate_k_range', step: 3 },
         { from: 'kmeans = KMeans', to: 'fit_predict', step: 4 }, { from: 'cluster_order = (', to: 'final_labels', step: 5 }] },
     ],
-    example: <Calc>Phổ thông <b>2.545</b> mã (bán TB 1,73/ngày) · Bán chạy <b>676</b> (11,88) · Chủ lực <b>47</b> (58,19).<br />Silhouette: k = 2 → 0,6224 · k = 3 → 0,5468 · k = 4 → 0,554.</Calc>,
+    example: <Calc>Phổ thông <b>2.546</b> mã (bán TB 1,73/ngày) · Bán chạy <b>675</b> (11,79) · Chủ lực <b>47</b> (58,09).<br />Silhouette: k = 2 → 0,6073 · k = 3 → 0,5473 · k = 4 → 0,5542.</Calc>,
     qa: [
       ['Sao phải chuẩn hóa?', 'Số ngày bán cỡ hàng trăm, giá cỡ vài £. Không chuẩn hóa thì khoảng cách gần như chỉ do số ngày bán quyết định.'],
       ['k = 2 silhouette cao hơn, sao chọn 3?', 'k = 2 chỉ tách “bán chạy / không”. k = 3 tách được 47 mã chủ lực cần quản lý riêng. Đây là đánh đổi có ghi rõ.'],
@@ -126,7 +128,7 @@ export const ALGOS = [
     idea: 'Mỗi hóa đơn là một giỏ hàng; tìm các cặp mã hay xuất hiện cùng nhau rồi sinh luật “mua A thì hay mua B”.',
     remember: 'Giỏ → mã phổ biến → cặp phổ biến → luật (support, confidence, lift)',
     steps: [
-      ['Tạo giỏ', 'Mỗi hóa đơn → tập (set) các mã; một mã chỉ đếm một lần trong giỏ. 39.516 giỏ.'],
+      ['Tạo giỏ', 'Mỗi hóa đơn → tập (set) các mã; một mã chỉ đếm một lần trong giỏ. 39.398 giỏ.'],
       ['Mã phổ biến', 'Đếm số giỏ chứa từng mã; giữ mã có support ≥ 0,5%.'],
       ['Cặp phổ biến', 'Chỉ ghép cặp từ mã phổ biến (tính chất Apriori: tập con của tập phổ biến cũng phổ biến) rồi đếm trong từng giỏ.'],
       ['Sinh luật', 'confidence = support(A∪B) / support(A) ≥ 15%; lift = confidence / support(B).'],
@@ -138,7 +140,7 @@ export const ALGOS = [
       { file: 'mining.py', find: '    for itemset, itemset_support in support.items():', n: 20, marks: [
         { from: 'for itemset', to: 'right = itemset - left', step: 4 }, { from: 'confidence = ', to: 'consequent_support', step: 4 }, { from: '"lift"', step: 4 }] },
     ],
-    example: <Calc>Luật 22746 → 22745 (bộ đồ chơi Poppy’s Playhouse):<br />support = 461 / 39.516 = <b>1,17%</b><br />confidence = 461 / 564 = <b>81,74%</b><br />lift = 0,8174 / (703 / 39.516) = <b>45,95</b> → khách mua 22746 có khả năng mua 22745 cao gấp ~46 lần bình thường.</Calc>,
+    example: <Calc>Luật 22746 → 22745 (bộ đồ chơi Poppy’s Playhouse):<br />support = 461 / 39.398 = <b>1,17%</b><br />confidence = 461 / 564 = <b>81,74%</b><br />lift = 0,8174 / (703 / 39.398) = <b>45,81</b> → khách mua 22746 có khả năng mua 22745 cao gấp ~46 lần bình thường.</Calc>,
     qa: [
       ['Support, confidence, lift khác nhau thế nào?', 'Support: luật xảy ra thường không. Confidence: mua A thì bao nhiêu % mua B. Lift: hơn ngẫu nhiên bao nhiêu lần (> 1 mới có ý nghĩa).'],
       ['Sao chỉ xét cặp 2 mã?', 'max_len = 2 đủ cho gợi ý mua kèm; tập 3 mã có support rất thấp, ít giá trị.'],
@@ -160,7 +162,7 @@ export const ALGOS = [
         { from: 'QuantityRollingMedian28', to: 'RevenueRollingMedian28', step: 2 }, { from: 'ratio =', to: 'fillna(False)', step: 3 }] },
       { file: 'mining.py', find: '    def _robust_positive_flags', n: 9, marks: [{ from: 'positive =', to: 'flags = ', step: 4 }] },
     ],
-    example: <Calc>Ngày 09/12/2011: 93.950 đơn vị / trung vị 29.826 = <b>3,15 ≥ 3</b> → cờ.<br />Truy vết: một dòng hóa đơn mã 23843 có <b>80.995</b> cái (~86% lượng cả ngày).<br />Tổng cộng: 30 ngày cờ số lượng, 29 ngày cờ doanh thu; 41.138 / 529.790 ngày bán của các mã (7,77%).</Calc>,
+    example: <Calc>Ngày 27/09/2010: 123.421 đơn vị / trung vị 14.522 = <b>8,50 ≥ 3</b> → cờ.<br />Truy vết: hóa đơn sỉ 524174 (khách 13687) có <b>87.167</b> đơn vị, chiếm 70,6% lượng cả ngày.<br />Tổng cộng: 27 ngày cờ số lượng, 27 ngày cờ doanh thu; 41.026 / 529.456 ngày bán của các mã (7,75%).<br /><i>Trước khi lọc đơn hủy, ngày 09/12/2011 cũng bị cờ vì đơn 80.995 cái — đơn này bị hủy sau 12 phút, nay đã loại ở bước làm sạch. Cờ bất thường đã giúp phát hiện lỗi dữ liệu này.</i></Calc>,
     qa: [
       ['Sao dùng trung vị mà không dùng trung bình?', 'Trung bình bị kéo lệch bởi chính các ngày đột biến; trung vị gần như không đổi.'],
       ['Gắn cờ xong có xóa dữ liệu không?', 'Không. Cờ nghĩa là “cần xem lại”; dữ liệu được giữ nguyên.'],
@@ -168,14 +170,14 @@ export const ALGOS = [
   },
   {
     id: 'twostage', icon: '🔮', name: 'TwoStageDemand — mô hình hai tầng', where: 'modeling.py · train_two_stage(), score_two_stage()', page: 'forecast',
-    idea: 'Tầng 1 đoán “ngày mai có bán không” (xác suất P); tầng 2 đoán “nếu bán thì bao nhiêu” (Q). Dự báo = Q nếu P ≥ 0,75, ngược lại 0.',
+    idea: 'Tầng 1 đoán “ngày mai có bán không” (xác suất P); tầng 2 đoán “nếu bán thì bao nhiêu” (Q). Dự báo = Q nếu P ≥ 0,80, ngược lại 0.',
     remember: 'Có bán không? → Bán bao nhiêu? → Qua ngưỡng mới tính',
     steps: [
       ['Tầng 1: phân loại', 'HistGradientBoostingClassifier học nhãn “lượng bán > 0” trên mẫu 250.000 dòng train.'],
       ['Tầng 2: hồi quy', 'HistGradientBoostingRegressor (sai số tuyệt đối) chỉ học trên các dòng có bán.'],
       ['Tính P và Q', 'Cho mọi dòng validation: P = xác suất có bán, Q = lượng nếu bán.'],
-      ['Dò ngưỡng', 'Thử 0,10 → 0,90; giữ ngưỡng có MAE validation thấp nhất → 0,75.'],
-      ['Chấm test', 'ŷ = (P ≥ 0,75) × Q trên tập test — chỉ một lần.'],
+      ['Dò ngưỡng', 'Thử 0,10 → 0,90; giữ ngưỡng có MAE validation thấp nhất → 0,80.'],
+      ['Chấm test', 'ŷ = (P ≥ 0,80) × Q trên tập test — chỉ một lần.'],
     ],
     code: [
       { file: 'modeling.py', find: '    hurdle_classifier = make_pipeline(', n: 23, marks: [
@@ -185,10 +187,10 @@ export const ALGOS = [
         { from: 'sale_probability =', to: 'positive_quantity =', step: 3 }, { from: 'for threshold in', to: 'best_threshold =', step: 4 }] },
       { file: 'modeling.py', find: '    if best == "TwoStageDemand":', n: 4, marks: [{ from: 'if best', to: 'regressor.predict', step: 5 }] },
     ],
-    example: <Calc>Mã 22423, ngày 08/12/2011: P = <b>98,98%</b> ≥ 0,75 → ŷ = Q = <b>40,89</b>; thực tế 31.<br />Validation MAE: hai tầng 2,87 · HistGB một tầng 3,06 · LinearRegression 5,59 · XGBoost 5,63 · RandomForest 6,07.<br />Test WAPE: <b>0,9005</b> &lt; “luôn đoán 0” 1,0 &lt; Lag-1 1,454.</Calc>,
+    example: <Calc>Mã 22423, ngày 08/12/2011: P = <b>98,54%</b> ≥ 0,80 → ŷ = Q = <b>44,42</b>; thực tế 31.<br />Validation MAE: hai tầng 2,87 · HistGB một tầng 3,05 · LinearRegression 5,54 · XGBoost 5,70 · RandomForest 6,03.<br />Test WAPE: <b>0,9045</b> &lt; “luôn đoán 0” 1,0 &lt; Lag-1 1,454.</Calc>,
     qa: [
-      ['Sao không dùng một mô hình hồi quy?', '82–85% ô bằng 0: một mô hình phải học cùng lúc “có bán không” và “bao nhiêu” nên bị kéo về 0. Tách tầng giảm MAE từ 3,06 xuống 2,87.'],
-      ['Sao ngưỡng cao tới 0,75?', 'Vì chọn theo MAE: dữ liệu nhiều 0 thì đoán 0 nhiều cho MAE thấp. Hệ quả: tổng dự báo chỉ ~29% thực tế (dự báo thấp).'],
+      ['Sao không dùng một mô hình hồi quy?', '82–85% ô bằng 0: một mô hình phải học cùng lúc “có bán không” và “bao nhiêu” nên bị kéo về 0. Tách tầng giảm MAE từ 3,05 xuống 2,87.'],
+      ['Sao ngưỡng cao tới 0,80?', 'Vì chọn theo MAE: dữ liệu nhiều 0 thì đoán 0 nhiều cho MAE thấp. Hệ quả: tổng dự báo chỉ ~25% thực tế (dự báo thấp).'],
     ],
   },
   {
@@ -260,7 +262,7 @@ export const ALGOS = [
       { file: 'inventory_cost.py', find: '    for quantile, (validation_quantity, test_quantity)', n: 16, marks: [
         { from: 'for quantile', to: 'stock =', step: 3 }, { from: 'shortage =', to: 'best_test_pred', step: 4 }] },
     ],
-    example: <Calc>Kịch bản bán lẻ Cu = 3, Co = 1 → τ = 3 / 4 = <b>0,75</b>.<br />Chuẩn bị 10, bán 14 → thiếu 4 → chi phí 12 · bán 7 → thừa 3 → chi phí 3.<br />Trên test: Hurdle-Newsvendor <b>7.574.238</b> so với Lag-1 9.724.875 → rẻ hơn <b>22,11%</b>.</Calc>,
+    example: <Calc>Kịch bản bán lẻ Cu = 3, Co = 1 → τ = 3 / 4 = <b>0,75</b>.<br />Chuẩn bị 10, bán 14 → thiếu 4 → chi phí 12 · bán 7 → thừa 3 → chi phí 3.<br />Trên test: Hurdle-Newsvendor <b>7.533.849</b> so với Lag-1 9.680.793 → rẻ hơn <b>22,18%</b>.</Calc>,
     qa: [
       ['Sao Quantile 0,75 có fill rate ≈ 0?', '~82% ngày bán 0 → phân vị 75% của lượng bán gần như luôn bằng 0 → không chuẩn bị hàng. Vì vậy cần tách “có bán” và “bao nhiêu”.'],
       ['Chi phí có phải tiền thật không?', 'Không. Cu, Co là giả định để so sánh tương đối giữa các phương án.'],

@@ -37,6 +37,29 @@ def is_merchandise_code(codes: pd.Series) -> pd.Series:
     return (has_digits | normalized.isin(MERCHANDISE_EXCEPTIONS)) & ~excluded
 
 
+# Một dòng bán bị coi là "đặt rồi hủy" nếu có dòng hủy (hóa đơn "C…") cùng khách, cùng mã,
+# cùng số lượng (ngược dấu) trong vòng 24 giờ sau đó. Hủy muộn hơn thường là trả hàng sau khi
+# đã bán thật, nên được giữ lại.
+REVERSAL_WINDOW = pd.Timedelta(hours=24)
+
+
+def find_reversed_sales(df: pd.DataFrame, window: pd.Timedelta = REVERSAL_WINDOW) -> pd.Series:
+    """Đánh dấu dòng bán bị hủy hoàn toàn trong `window`; mỗi dòng hủy chỉ ghép với một dòng bán."""
+    is_cancel = df["InvoiceNo"].str.upper().str.startswith("C", na=False)
+    keys = ["CustomerID", "StockCode", "_qty"]
+    cancels = df.loc[is_cancel & df["Quantity"].lt(0) & df["CustomerID"].notna(), ["CustomerID", "StockCode", "Quantity", "InvoiceDate"]]
+    sales = df.loc[~is_cancel & df["Quantity"].gt(0) & df["CustomerID"].notna(), ["CustomerID", "StockCode", "Quantity", "InvoiceDate"]]
+    pairs = (
+        cancels.assign(_qty=-cancels["Quantity"]).reset_index(names="cancel_row")
+        .merge(sales.assign(_qty=sales["Quantity"]).reset_index(names="sale_row"), on=keys, suffixes=("_c", "_s"))
+    )
+    pairs["gap"] = pairs["InvoiceDate_c"] - pairs["InvoiceDate_s"]
+    pairs = pairs[(pairs["gap"] >= pd.Timedelta(0)) & (pairs["gap"] <= window)]
+    # Ghép tham lam theo khoảng cách nhỏ nhất: mỗi dòng hủy và mỗi dòng bán dùng tối đa một lần.
+    pairs = pairs.sort_values("gap", kind="stable").drop_duplicates("cancel_row").drop_duplicates("sale_row")
+    return df.index.isin(pairs["sale_row"])
+
+
 class RemovalRecord(TypedDict):
     step: str
     removed_rows: int
@@ -114,7 +137,10 @@ def main() -> None:
         clean = clean.loc[~mask.fillna(False)].copy()
 
     # Ordered, mutually exclusive steps make the removal report auditable.
+    # Tìm cặp "đặt rồi hủy" trước khi bỏ dòng hủy, vì cần dòng hủy để ghép.
+    reversed_sale = pd.Series(find_reversed_sales(clean), index=clean.index)
     remove(clean["InvoiceNo"].str.upper().str.startswith("C", na=False), "cancelled_invoice")
+    remove(reversed_sale.reindex(clean.index, fill_value=False), "sale_cancelled_within_24h")
     remove(clean["Quantity"].lt(0), "negative_quantity")
     remove(clean["UnitPrice"].le(0), "nonpositive_price")
     duplicate_mask = clean.duplicated(subset=EXPECTED_COLUMNS, keep="first")
@@ -201,6 +227,7 @@ def main() -> None:
             "end": clean["Date"].max().strftime("%Y-%m-%d") if not clean.empty else None,
         },
         "notes": [
+            "Sales fully reversed by a matching cancellation (same customer, stock code and quantity) within 24 hours are removed as order-entry corrections; later cancellations are treated as returns and the original sale is kept.",
             "Customer ID is retained as nullable and is not imputed.",
             "Demand aggregation uses the merchandise code heuristic with verified exceptions for goods, fees, vouchers, adjustments and test codes.",
             "Zero-sales days are explicitly represented; UnitPrice remains null on those days.",

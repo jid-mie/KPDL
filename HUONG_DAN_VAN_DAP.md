@@ -40,16 +40,16 @@ Xem dữ liệu đã xử lý trong `data/processed/`, các tập chia và dự 
 
 ## 2. Tiền xử lý và EDA
 
-**Làm sạch thế nào?** Đọc hai sheet, chuẩn hóa tên cột, mã hàng, mô tả và thời gian. Loại hóa đơn hủy, số lượng âm, giá không dương, bản ghi trùng và các dòng thiếu trường bắt buộc. Điền mô tả còn thiếu theo mô tả phổ biến nhất của cùng mã hàng khi có dữ liệu. Giữ nguyên mã khách hàng chưa ghi nhận.
+**Làm sạch thế nào?** Đọc hai sheet, chuẩn hóa tên cột, mã hàng, mô tả và thời gian. Loại hóa đơn hủy, các đơn bán bị hủy hoàn toàn trong 24 giờ (cùng khách, cùng mã, cùng số lượng; 1.410 dòng, gồm hai đơn 74.215 và 80.995 cái hủy sau 16 và 12 phút), số lượng âm, giá không dương, bản ghi trùng và các dòng thiếu trường bắt buộc. Điền mô tả còn thiếu theo mô tả phổ biến nhất của cùng mã hàng khi có dữ liệu. Giữ nguyên mã khách hàng chưa ghi nhận.
 
 | Chỉ số | Kết quả |
 |---|---:|
 | Dòng gốc | 1.067.371 |
-| Dòng bị loại theo quy tắc chất lượng | 59.458 |
-| Giao dịch sạch | 1.007.913 |
-| Giao dịch trong nhánh hàng hóa | 1.003.246 |
-| Sản phẩm trong bảng trước khi lọc tần suất | 4.721 |
-| Dòng sản phẩm/ngày | 3.488.819 |
+| Dòng bị loại theo quy tắc chất lượng | 60.815 |
+| Giao dịch sạch | 1.006.556 |
+| Giao dịch trong nhánh hàng hóa | 1.001.968 |
+| Sản phẩm trong bảng trước khi lọc tần suất | 4.716 |
+| Dòng sản phẩm/ngày | 3.485.124 |
 | Tỷ lệ dòng sản phẩm/ngày có lượng bán bằng 0 | 84,81% |
 
 **Vì sao cần ngoại lệ mã hàng?** Quy tắc chữ số bỏ sót hai mã túi tiệc `DCGSSBOY` và `DCGSSGIRL`, đồng thời giữ nhầm một số mã vận chuyển, đóng gói, voucher, điều chỉnh và mã thử. Bảng ngoại lệ đã được đối chiếu với mô tả giao dịch và quy tắc được dùng chung cho bảng nhu cầu, giỏ hàng và bất thường cấp sản phẩm.
@@ -74,31 +74,31 @@ Chỉ dùng train để lọc mã có ít nhất 10 ngày bán. Giữ 3.268 mã 
 
 ## 4. K-Means, Apriori và bất thường
 
-**K-Means chọn bao nhiêu cụm?** Chuẩn hóa trung bình lượng bán, số ngày có bán, giá trung bình và độ lệch chuẩn lượng bán trên train. Vẽ Elbow và tính silhouette cho $k$ từ 2 đến 8. Chọn $k=3$ để mô tả ba nhóm nhu cầu, với số mã lần lượt 2.545, 676, 47. Silhouette của $k=3$ là 0,5468. Giá trị cao hơn ở $k=2$ là 0,6224. [Biểu đồ chọn cụm](reports/figures/cluster_selection.png)
+**K-Means chọn bao nhiêu cụm?** Chuẩn hóa trung bình lượng bán, số ngày có bán, giá trung bình và độ lệch chuẩn lượng bán trên train. Vẽ Elbow và tính silhouette cho $k$ từ 2 đến 8. Chọn $k=3$ để mô tả ba nhóm nhu cầu, với số mã lần lượt 2.546, 675, 47. Silhouette của $k=3$ là 0,5473. Giá trị cao hơn ở $k=2$ là 0,6073. [Biểu đồ chọn cụm](reports/figures/cluster_selection.png)
 
-**Apriori dùng giỏ hàng nào?** Mỗi hóa đơn sau khi lọc hàng hóa là một giỏ, không lặp mã trong cùng giỏ. Có 39.516 hóa đơn và 5.187 luật với support tối thiểu 0,5% và confidence tối thiểu 15%. Support đo tỷ lệ hóa đơn có cả hai vế. Confidence là xác suất có vế phải trong các hóa đơn có vế trái. Lift là confidence chia cho support của vế phải. Lift lớn hơn 1 mô tả mức đồng xuất hiện cao hơn tỷ lệ nền. [Bảng luật đầy đủ](reports/association_rules.csv) · [Thống kê và xếp hạng luật](reports/association_rules.json)
+**Apriori dùng giỏ hàng nào?** Mỗi hóa đơn sau khi lọc hàng hóa là một giỏ, không lặp mã trong cùng giỏ. Có 39.398 hóa đơn và 5.223 luật với support tối thiểu 0,5% và confidence tối thiểu 15%. Support đo tỷ lệ hóa đơn có cả hai vế. Confidence là xác suất có vế phải trong các hóa đơn có vế trái. Lift là confidence chia cho support của vế phải. Lift lớn hơn 1 mô tả mức đồng xuất hiện cao hơn tỷ lệ nền. [Bảng luật đầy đủ](reports/association_rules.csv) · [Thống kê và xếp hạng luật](reports/association_rules.json)
 
-Ví dụ, luật `22746 → 22745` đi từ bộ phòng khách Poppy’s Playhouse đến bộ phòng ngủ cùng dòng, với support 1,17%, confidence 81,74% và lift 45,95. Đọc lift cùng support để xét cả độ mạnh của liên hệ và mức phổ biến của cặp. Quan hệ đồng mua trong dữ liệu này chỉ cho thấy hai sản phẩm thường xuất hiện cùng nhau.
+Ví dụ, luật `22746 → 22745` đi từ bộ phòng khách Poppy’s Playhouse đến bộ phòng ngủ cùng dòng, với support 1,17%, confidence 81,74% và lift 45,81. Đọc lift cùng support để xét cả độ mạnh của liên hệ và mức phổ biến của cặp. Quan hệ đồng mua trong dữ liệu này chỉ cho thấy hai sản phẩm thường xuất hiện cùng nhau.
 
-**Bất thường có phải giao dịch sai?** Cờ dùng để chọn điểm cần xem xét. Ở cấp tổng hợp, dùng mọi giao dịch sạch và so lượng bán hoặc doanh thu với trung vị của tối đa 28 ngày có giao dịch trước đó, tối thiểu 7 ngày. Có 30 cờ lượng bán và 29 cờ doanh thu. Ở cấp sản phẩm, dùng nhánh hàng hóa và ngưỡng Tukey trên tối đa 90 ngày có bán trước đó, tối thiểu 12 ngày. Có 41.138 cờ trên 529.790 dòng có bán. [Báo cáo bất thường](reports/anomaly_report.json)
+**Bất thường có phải giao dịch sai?** Cờ dùng để chọn điểm cần xem xét. Ở cấp tổng hợp, dùng mọi giao dịch sạch và so lượng bán hoặc doanh thu với trung vị của tối đa 28 ngày có giao dịch trước đó, tối thiểu 7 ngày. Có 27 cờ lượng bán và 27 cờ doanh thu. Ở cấp sản phẩm, dùng nhánh hàng hóa và ngưỡng Tukey trên tối đa 90 ngày có bán trước đó, tối thiểu 12 ngày. Có 41.026 cờ trên 529.456 dòng có bán. [Báo cáo bất thường](reports/anomaly_report.json)
 
 ## 5. Dự báo ngày
 
-Các ứng viên được huấn luyện trên 250.000 dòng lấy mẫu cố định từ train. Chọn mô hình bằng MAE trên validation. `TwoStageDemand` phân loại có bán và hồi quy lượng bán khi có bán bằng hai pipeline độc lập. Ngưỡng xác suất chọn trên validation là 0,75.
+Các ứng viên được huấn luyện trên 250.000 dòng lấy mẫu cố định từ train. Chọn mô hình bằng MAE trên validation. `TwoStageDemand` phân loại có bán và hồi quy lượng bán khi có bán bằng hai pipeline độc lập. Ngưỡng xác suất chọn trên validation là 0,80.
 
 | Ứng viên | MAE validation | WAPE validation |
 |---|---:|---:|
-| TwoStageDemand | 2,87232 | 0,93655 |
-| LinearRegression | 5,59472 | 1,82422 |
-| RandomForest | 6,06941 | 1,97900 |
-| HistGradientBoosting | 3,06125 | 0,99815 |
-| XGBoost | 5,62660 | 1,83461 |
+| TwoStageDemand | 2,87168 | 0,93847 |
+| LinearRegression | 5,53774 | 1,80975 |
+| RandomForest | 6,02558 | 1,96917 |
+| HistGradientBoosting | 3,05428 | 0,99815 |
+| XGBoost | 5,70147 | 1,86325 |
 
 | Phương pháp | WAPE validation | WAPE test | MAE test |
 |---|---:|---:|---:|
-| TwoStageDemand | 0,93655 | 0,90050 | 3,24388 |
-| Luôn dự báo 0 | 1,00000 | 1,00000 | 3,60232 |
-| Lag-1 | 1,50938 | 1,45429 | 5,23882 |
+| TwoStageDemand | 0,93847 | 0,90448 | 3,24477 |
+| Luôn dự báo 0 | 1,00000 | 1,00000 | 3,58743 |
+| Lag-1 | 1,51019 | 1,45371 | 5,21507 |
 
 **Đọc các chỉ số thế nào?** MAE là trung bình sai số tuyệt đối. RMSE nhạy hơn với sai số lớn. WAPE là tổng sai số tuyệt đối chia tổng lượng bán thực tế. Luôn dự báo 0 cho WAPE bằng 1 khi tổng lượng bán dương, nên đây là mốc quan trọng trên dữ liệu thưa. R² cho biết mức giảm sai số bình phương so với dự báo bằng trung bình trên mẫu được chấm. Mô hình ngày có RMSE test 25,27408 và R² 0,10117. [Báo cáo dự báo ngày](reports/modeling_report.json)
 
@@ -108,32 +108,32 @@ Gom từng mã từ thứ Hai đến Chủ nhật. Loại tuần thiếu ngày t
 
 | Phương pháp | WAPE validation | WAPE test | MAE test |
 |---|---:|---:|---:|
-| TwoStageWeekly | 0,7973 | 0,6387 | 15,9068 |
-| HistGB_L1 | 0,7993 | 0,6397 | 15,9307 |
-| RollingMean8W_Baseline | 1,2454 | 0,7276 | 18,1196 |
-| Lag1W_Baseline | 1,0686 | 0,8563 | 21,3255 |
+| HistGB_L1 (được chọn) | 0,8056 | 0,6402 | 15,8732 |
+| TwoStageWeekly | 0,8096 | 0,6411 | 15,8949 |
+| RollingMean8W_Baseline | 1,2430 | 0,7277 | 18,0425 |
+| Lag1W_Baseline | 1,0681 | 0,8571 | 21,2510 |
 
 **Có thể so trực tiếp WAPE ngày và tuần không?** Hai chỉ số tương ứng hai đơn vị và hai thời điểm ra quyết định. Cộng dự báo một ngày lên tuần dùng quan sát mới giữa tuần. Đây là tham chiếu rolling. So sánh mô hình phát hành đầu tuần với Lag-1W và bình quân tám tuần trên cùng các tuần test. [Báo cáo dự báo tuần](reports/weekly_modeling_report.json)
 
 ## 7. Phần mở rộng về nhu cầu gián đoạn và chi phí
 
-**Croston và TSB khác nhau thế nào?** Croston làm mượt lượng bán dương và khoảng cách giữa các lần bán, chỉ cập nhật khi có bán. TSB cập nhật xác suất có bán mỗi ngày, kể cả ngày bán bằng 0, nên dự báo giảm dần khi mã lâu không bán. Cả hai dự báo từng bước rồi cập nhật sau khi quan sát giá trị thật. WAPE test của Croston và TSB lần lượt là 1,54387 và 1,25794, đều thua mốc “luôn đoán 0”. [Báo cáo nhu cầu gián đoạn](reports/intermittent_models_report.json)
+**Croston và TSB khác nhau thế nào?** Croston làm mượt lượng bán dương và khoảng cách giữa các lần bán, chỉ cập nhật khi có bán. TSB cập nhật xác suất có bán mỗi ngày, kể cả ngày bán bằng 0, nên dự báo giảm dần khi mã lâu không bán. Cả hai dự báo từng bước rồi cập nhật sau khi quan sát giá trị thật. WAPE test của Croston và TSB lần lượt là 1,54388 và 1,25784, đều thua mốc “luôn đoán 0”. [Báo cáo nhu cầu gián đoạn](reports/intermittent_models_report.json)
 
 **Mô phỏng tồn kho tính gì?** Với lượng chuẩn bị $q$ và lượng bán quan sát $y$, chi phí là $C_u \max(0,y-q) + C_o \max(0,q-y)$. Chi phí thiếu và thừa mỗi đơn vị do kịch bản giả định. Thước đo bổ sung là tỷ lệ đáp ứng sản lượng. Mô hình Hurdle chọn ngưỡng, phân vị và hệ số trên validation cho từng kịch bản.
 
 | Kịch bản | Phương án chi phí thấp nhất trên test | Chi phí mô phỏng | Tỷ lệ đáp ứng sản lượng |
 |---|---|---:|---:|
-| Balanced | Hurdle_Newsvendor_Opt | 3.001.639,52 | 17,74% |
-| Retail Standard | Hurdle_Newsvendor_Opt | 7.574.237,60 | 37,26% |
-| Premium / High Loyalty | Quantile_0.90 | 16.454.455,86 | 61,53% |
-| High Holding Cost | Hurdle_Newsvendor_Opt | 3.169.697,48 | 10,09% |
+| Balanced | Hurdle_Newsvendor_Opt | 2.988.345,33 | 17,90% |
+| Retail Standard | Hurdle_Newsvendor_Opt | 7.533.848,62 | 37,51% |
+| Premium / High Loyalty | Quantile_0.90 | 16.361.668,88 | 61,69% |
+| High Holding Cost | Hurdle_Newsvendor_Opt | 3.154.224,19 | 10,23% |
 
 **Vì sao kiểm tra tệp dự báo trước khi ghép?** Các bước sau kiểm tra dấu vân tay của các tập dữ liệu và tệp dự báo, khóa mã hàng/ngày, độ phủ và lượng bán quan sát. Nhờ đó việc chạy lại không ghép nhầm dự báo cũ với tập mới. [Báo cáo mô phỏng tồn kho](reports/inventory_cost_report.json)
 
 ## 8. Trả lời ngắn khi bảo vệ
 
 1. **Bài toán chính là gì?** Dự báo lượng bán ngày tiếp theo cho từng mã hàng, kết hợp phân cụm, luật đồng mua và phát hiện bất thường.
-2. **Kết quả nổi bật là gì?** TwoStageDemand đạt WAPE test 0,9005, so với 1,0000 của mốc luôn dự báo 0. Ở phần mở rộng theo tuần, TwoStageWeekly đạt 0,6387, so với 0,7276 của bình quân tám tuần.
+2. **Kết quả nổi bật là gì?** TwoStageDemand đạt WAPE test 0,9045, so với 1,0000 của mốc luôn dự báo 0. Ở phần mở rộng theo tuần, HistGB_L1 đạt 0,6402 (TwoStageWeekly gần ngang, 0,6411), so với 0,7277 của bình quân tám tuần.
 3. **Giới hạn nào ảnh hưởng đến kết luận?** Có 81,85% dòng test ngày với lượng bán bằng 0. Dữ liệu thiếu trạng thái tồn kho. Kết quả dự báo lấy từ một lần chia theo thời gian và mô phỏng chi phí dựa trên giả định. Để sử dụng trong vận hành cần số liệu tồn kho, chi phí thực và kiểm định trên nhiều mốc thời gian.
 
 ## 9. Phân công bảo vệ cho ba thành viên
@@ -145,7 +145,7 @@ Mốc tập là **12 phút trình bày**, mỗi người khoảng 4 phút. Phư�
 | Đầu việc | Người 1 | Người 2 |
 |---|---|---|
 | Làm và trình bày 3 slide chính | Đối soát dữ liệu, bất thường, đặc trưng theo thời gian | EDA, K-Means, Apriori |
-| Chuẩn bị 1 phép tính từ dữ liệu thật | Tính tỷ lệ so với trung vị và truy về giao dịch ngày 09/12/2011 | Tính support, confidence và lift từ số đếm của một luật |
+| Chuẩn bị 1 phép tính từ dữ liệu thật | Tính tỷ lệ so với trung vị và truy về hóa đơn ngày 27/09/2010 | Tính support, confidence và lift từ số đếm của một luật |
 | Làm 1 slide dự phòng | So sánh hai cách gắn cờ ở cấp ngày và cấp sản phẩm, kèm ngưỡng và ví dụ đọc cờ | So sánh hai kịch bản tồn kho Retail và Premium, kèm chi phí mô phỏng và tỷ lệ đáp ứng |
 | Tập 5 câu vấn đáp | Quy tắc dữ liệu, bất thường và chống rò rỉ | Phạm vi EDA, chọn cụm, luật đồng mua và diễn giải mô phỏng |
 | Kiểm tra chéo 1 ví dụ | Đối chiếu số giỏ và cách tính luật của Người 2 | Đối chiếu tổng lượng, trung vị và giao dịch gốc của Người 1 |
@@ -158,15 +158,15 @@ Mỗi người tự làm slide của mình, chuẩn bị hình hoặc bảng t�
 
 | Slide | Thời lượng | Nội dung trình bày |
 |---|---:|---|
-| 1 · Bài toán và đối soát dữ liệu | 0:55 | Nêu biến đích là lượng bán ngày tiếp theo theo mã hàng. Tóm tắt từ 1.067.371 dòng gốc đến 1.007.913 giao dịch sạch, 1.003.246 dòng hàng hóa và 3.488.819 dòng sản phẩm–ngày. Dùng một ví dụ mã vận chuyển hoặc túi tiệc để giải thích vì sao cần ngoại lệ. |
-| 2 · Phát hiện và truy vết bất thường | 1:30 | Trình bày 30 cờ lượng bán và 29 cờ doanh thu. Tính lại tỷ lệ ngày 09/12/2011 ngay trên slide. Tổng lượng bán 93.950 so với trung vị 29.826, khoảng 3,15 lần, vượt ngưỡng 3. Truy về một dòng của mã 23843 có 80.995 đơn vị. |
+| 1 · Bài toán và đối soát dữ liệu | 0:55 | Nêu biến đích là lượng bán ngày tiếp theo theo mã hàng. Tóm tắt từ 1.067.371 dòng gốc đến 1.006.556 giao dịch sạch, 1.001.968 dòng hàng hóa và 3.485.124 dòng sản phẩm–ngày. Nêu quy tắc loại đơn đặt rồi hủy trong 24 giờ. Dùng một ví dụ mã vận chuyển hoặc túi tiệc để giải thích vì sao cần ngoại lệ. |
+| 2 · Phát hiện và truy vết bất thường | 1:30 | Trình bày 27 cờ lượng bán và 27 cờ doanh thu. Tính lại tỷ lệ ngày 27/09/2010 ngay trên slide: tổng lượng bán 123.421 so với trung vị 14.522, khoảng 8,50 lần, vượt ngưỡng 3. Truy về hóa đơn sỉ 524174 (khách 13687, 45 dòng, 87.167 đơn vị, 70,6% lượng bán ngày). Nhắc thêm: trước khi lọc, ngày 09/12/2011 bị cờ vì đơn 80.995 cái hủy sau 12 phút — nay đã được loại ở bước làm sạch. |
 | 3 · Chia tập và chứng minh đặc trưng dùng quá khứ | 1:35 | Giải thích tiêu chí ít nhất 10 ngày bán trong train, tập 3.268 mã và thứ tự train → validation → test. Minh họa `Lag_7`, trung bình trượt và giá trễ tại ngày $t$. Nêu cách kiểm tra bằng việc thay đổi lượng bán, giá hoặc số hóa đơn tại ngày $t$ rồi đối chiếu các đặc trưng lịch sử của chính ngày đó. |
 
 **Vấn đáp chính.** Người 1 trả lời về quy tắc dữ liệu, cách tính và truy vết cờ bất thường, chia tập và dữ liệu có sẵn tại thời điểm dự báo.
 
 - **Ngày bằng 0 nói lên điều gì?** Ngày đó không ghi nhận lượng bán. Workbook thiếu trạng thái tồn kho, nên còn thiếu căn cứ để phân biệt không có nhu cầu với hết hàng.
 - **Vì sao dùng trung vị và khi nào gắn cờ?** Trung vị ít bị kéo bởi vài ngày bán cực lớn. Cấp tổng hợp dùng tối đa 28 ngày có giao dịch trước đó, tối thiểu 7 ngày. Gắn cờ khi tỷ lệ so với trung vị từ 3 trở lên hoặc từ 0,33 trở xuống. Với cấp sản phẩm, chỉ xét hàng hóa có bán và áp dụng ngưỡng trên Tukey từ tối đa 90 ngày có bán trước đó, tối thiểu 12 ngày.
-- **Có loại giao dịch bị gắn cờ không?** Nhóm giữ cờ để truy vết và đối chiếu. Ví dụ, ngày 09/12/2011 có một dòng chiếm khoảng 86,21% lượng bán ngày. Con số đó giúp tìm giao dịch cần kiểm tra.
+- **Có loại giao dịch bị gắn cờ không?** Nhóm giữ cờ để truy vết và đối chiếu. Ví dụ, ngày 27/09/2010 có hóa đơn 524174 chiếm 70,6% lượng bán ngày. Con số đó giúp tìm giao dịch cần kiểm tra; trường hợp đơn hủy ngay (09/12/2011) đã được xử lý ở bước làm sạch.
 - **Tại sao chọn sản phẩm theo train?** Để tập mã được xác định bằng lịch sử trước validation và test. Ngưỡng 10 ngày giúp giữ chuỗi có đủ quan sát để học, đồng thời giới hạn kết luận với các mã có lịch sử bán.
 - **Làm sao biết đặc trưng không nhìn trước?** Khi dự báo ngày $t$, `Lag_7` lấy từ $t-7$ và trung bình trượt bảy ngày lấy từ $t-7$ đến $t-1$. Nếu thay lượng bán ngày $t$, các giá trị lịch sử dùng dự báo ngày đó phải giữ nguyên. Nhãn cụm và thống kê được tính trên cả kỳ train chỉ dùng để mô tả, vì khi gán vào các ngày đầu kỳ chúng có thể mang thông tin phát sinh sau ngày dự báo.
 
@@ -179,14 +179,14 @@ Mỗi người tự làm slide của mình, chuẩn bị hình hoặc bảng t�
 | Slide | Thời lượng | Nội dung trình bày |
 |---|---:|---|
 | 4 · EDA và phạm vi dữ liệu | 0:55 | Dùng biểu đồ doanh thu tháng và nêu đỉnh tháng 11/2011. Khoảng 10% mã đứng đầu chiếm 63,17% doanh thu trong bảng EDA theo mã. Bảng này tính từ toàn bộ giao dịch sạch và có thể bao gồm mã phí. |
-| 5 · K-Means và hồ sơ cụm | 1:30 | Nêu bốn đặc trưng đã chuẩn hóa. Giải thích lựa chọn ba cụm có 2.545, 676 và 47 mã dù silhouette của $k=2$ cao hơn. Dùng lượng bán trung bình và độ biến động để phân biệt nhóm Bán chạy và Chủ lực. |
-| 6 · Apriori và diễn giải một luật | 1:35 | Nêu 5.187 luật từ 39.516 hóa đơn. Với luật `22746 → 22745`, dùng số đếm 564 giỏ có vế trái, 703 giỏ có vế phải và 461 giỏ có cả hai để diễn giải support 1,17%, confidence 81,74% và lift 45,95. |
+| 5 · K-Means và hồ sơ cụm | 1:30 | Nêu bốn đặc trưng đã chuẩn hóa. Giải thích lựa chọn ba cụm có 2.546, 675 và 47 mã dù silhouette của $k=2$ cao hơn. Dùng lượng bán trung bình và độ biến động để phân biệt nhóm Bán chạy và Chủ lực. |
+| 6 · Apriori và diễn giải một luật | 1:35 | Nêu 5.223 luật từ 39.398 hóa đơn. Với luật `22746 → 22745`, dùng số đếm 564 giỏ có vế trái, 703 giỏ có vế phải và 461 giỏ có cả hai để diễn giải support 1,17%, confidence 81,74% và lift 45,81. |
 
 **Vấn đáp chính.** Người 2 trả lời về phạm vi EDA, cách chọn và đọc cụm, cách diễn giải luật đồng mua và ý nghĩa kinh doanh của mô phỏng chi phí.
 
 - **Vì sao số liệu EDA và Apriori có phạm vi khác nhau?** EDA mô tả doanh thu từ toàn bộ giao dịch sạch. Apriori chỉ lấy hóa đơn có hàng hóa sau khi lọc để phân tích những mã mua cùng nhau.
-- **Vì sao chọn $k=3$ khi silhouette thấp hơn $k=2$?** Điểm lần lượt là 0,5468 và 0,6224. Nhóm chọn 3 để trình bày ba nhóm theo mức bán và vẫn báo cả hai điểm để hội đồng thấy đánh đổi.
-- **Lift 45,95 có nghĩa gì?** Trong dữ liệu, tỷ lệ có `22745` khi giỏ có `22746` gấp 45,95 lần tỷ lệ nền của `22745`. Đây là liên hệ đồng mua. Cần đọc cùng support để biết mức phổ biến của cặp.
+- **Vì sao chọn $k=3$ khi silhouette thấp hơn $k=2$?** Điểm lần lượt là 0,5473 và 0,6073. Nhóm chọn 3 để trình bày ba nhóm theo mức bán và vẫn báo cả hai điểm để hội đồng thấy đánh đổi.
+- **Lift 45,81 có nghĩa gì?** Trong dữ liệu, tỷ lệ có `22745` khi giỏ có `22746` gấp 45,81 lần tỷ lệ nền của `22745`. Đây là liên hệ đồng mua. Cần đọc cùng support để biết mức phổ biến của cặp.
 - **Đảo chiều luật thì sao?** Support và lift giữ nguyên. Confidence đổi từ $461/564=81,74\%$ thành $461/703=65,58\%$ vì số giỏ có vế trái thay đổi.
 - **Có thể kết luận tiết kiệm chi phí thực tế không?** Bảng dùng chi phí thiếu và thừa giả định. Hurdle thấp nhất ở ba kịch bản, Quantile 0,90 thấp nhất ở Premium. Muốn kiểm chứng hiệu quả thực tế cần thêm dữ liệu tồn kho và chi phí vận hành.
 
@@ -198,14 +198,14 @@ Mỗi người tự làm slide của mình, chuẩn bị hình hoặc bảng t�
 
 | Slide | Thời lượng | Nội dung trình bày |
 |---|---:|---|
-| 7 · Dự báo ngày | 1:40 | Giải thích hai giai đoạn có bán và lượng bán khi có bán. Chọn bằng MAE validation. Trên test, `TwoStageDemand` đạt WAPE 0,9005, so với luôn 0 là 1,0000 và Lag-1 là 1,4543. |
-| 8 · Dự báo tuần | 1:35 | Giải thích tuần đủ bảy ngày trước khi tạo lag và lịch sử có sẵn lúc đầu tuần. `TwoStageWeekly` được chọn bằng WAPE validation và đạt WAPE test 0,6387, so với 0,7276 của bình quân tám tuần. |
+| 7 · Dự báo ngày | 1:40 | Giải thích hai giai đoạn có bán và lượng bán khi có bán. Chọn bằng MAE validation. Trên test, `TwoStageDemand` đạt WAPE 0,9045, so với luôn 0 là 1,0000 và Lag-1 là 1,4537. |
+| 8 · Dự báo tuần | 1:35 | Giải thích tuần đủ bảy ngày trước khi tạo lag và lịch sử có sẵn lúc đầu tuần. `HistGB_L1` được chọn bằng WAPE validation và đạt WAPE test 0,6402 (`TwoStageWeekly` gần ngang, 0,6411), so với 0,7277 của bình quân tám tuần. |
 | 9 · Kết luận | 0:45 | Chốt mô hình ngày và tuần đều vượt các mốc so sánh tương ứng. Nêu ba giới hạn gồm một lần chia theo thời gian, mức dự báo dương trên ngày thực sự có bán còn thấp và thiếu dữ liệu tồn kho. |
 
 **Vấn đáp chính.** Người 3 trả lời về mô hình, baseline, cách chấm, thời điểm phát hành dự báo và cách kiểm tra tệp dự báo.
 
 - **Vì sao dùng mốc luôn dự báo 0?** Test ngày có 81,85% dòng không ghi nhận bán. Mốc 0 có WAPE 1,0000 khi tổng lượng bán dương. Vượt mốc này cho thấy mức giảm sai số tuyệt đối trên toàn tập.
-- **WAPE 0,9005 có phải độ chính xác 90,05% không?** WAPE là tổng sai số tuyệt đối trên tổng lượng bán thực tế. Giá trị càng thấp càng tốt. Mô hình dự báo dương trên 24,65% số dòng test thực sự có bán, nên vẫn có hạn chế về độ bao phủ.
+- **WAPE 0,9045 có phải độ chính xác 90,45% không?** WAPE là tổng sai số tuyệt đối trên tổng lượng bán thực tế. Giá trị càng thấp càng tốt. Mô hình dự báo dương trên 19,43% số dòng test thực sự có bán, nên vẫn có hạn chế về độ bao phủ.
 - **Có thể so trực tiếp WAPE ngày với tuần không?** Mỗi cấp đo một đại lượng và thời điểm ra quyết định riêng. So mô hình tuần với baseline tuần trên cùng tập. Dự báo ngày cộng lên tuần có thể dùng quan sát giữa tuần nên chỉ là đối chứng cập nhật theo ngày.
 - **Dùng test để chọn ngưỡng hay mô hình không?** Chọn mô hình và ngưỡng trên validation, sau đó chấm trên test. Trước khi mô-đun khác dùng dự báo, kiểm tra dấu vân tay tệp, khóa `(StockCode, Date)`, độ phủ và lượng bán thực tế.
 
@@ -251,5 +251,5 @@ Người phụ trách trả lời trước trong khoảng 20–40 giây, nêu k�
 ## 11. Đối chiếu phạm vi và kiểm định
 
 - Phạm vi chính gồm làm sạch giao dịch, tạo bảng sản phẩm–ngày, EDA, K-Means, Apriori, phát hiện bất thường và so sánh dự báo ngày với các baseline. Nhãn K-Means và thống kê toàn kỳ train dùng để mô tả. Đây là điều chỉnh so với đề cương để tránh dùng thông tin tương lai khi dự báo các ngày đầu kỳ.
-- Lượt kiểm tra trên bản sao sạch đã cài phụ thuộc và chạy đủ chín bước từ Excel. Báo cáo dự báo tái lập WAPE test 0,9005 ở cấp ngày và 0,6387 ở cấp tuần. Nhóm review đã đối chiếu khóa dự báo, tính lại điểm từ dự báo ngày và TSB, và kiểm tra kết quả mô phỏng theo từng kịch bản.
-- Giới hạn của kết quả gồm một lần chia theo thời gian và thiếu dữ liệu trạng thái tồn kho cũng như chi phí thực. Mô hình ngày đưa ra dự báo dương trên 24,65% số dòng test thực sự có bán. [Kết quả dự báo ngày](reports/modeling_report.json) · [Kết quả dự báo tuần](reports/weekly_modeling_report.json)
+- Lượt kiểm tra trên bản sao sạch đã cài phụ thuộc và chạy đủ chín bước từ Excel. Báo cáo dự báo tái lập WAPE test 0,9045 ở cấp ngày và 0,6402 ở cấp tuần. Nhóm review đã đối chiếu khóa dự báo, tính lại điểm từ dự báo ngày và TSB, và kiểm tra kết quả mô phỏng theo từng kịch bản.
+- Giới hạn của kết quả gồm một lần chia theo thời gian và thiếu dữ liệu trạng thái tồn kho cũng như chi phí thực. Mô hình ngày đưa ra dự báo dương trên 19,43% số dòng test thực sự có bán. [Kết quả dự báo ngày](reports/modeling_report.json) · [Kết quả dự báo tuần](reports/weekly_modeling_report.json)

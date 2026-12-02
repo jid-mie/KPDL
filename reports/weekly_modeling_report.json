@@ -18,77 +18,77 @@
       "2011-03-07",
       "2011-12-04"
     ],
-    "zero_demand_percentage": 49.23,
-    "test_zero_demand_percentage": 53.25
+    "zero_demand_percentage": 49.25,
+    "test_zero_demand_percentage": 53.26
   },
-  "selected_best_model_by_val_wape": "TwoStageWeekly",
+  "selected_best_model_by_val_wape": "HistGB_L1",
   "daily_reference_model": "TwoStageDemand",
   "daily_sum_comparison_note": "Daily one-step forecasts may use observations from earlier days of the same week; this is a rolling-update reference, not an equal-information start-of-week forecast.",
   "models_performance": {
     "Lag1W_Baseline": {
       "val": {
-        "MAE": 21.9333,
-        "RMSE": 94.4378,
-        "WAPE": 1.0686,
-        "R2": -0.3095
+        "MAE": 21.8666,
+        "RMSE": 94.027,
+        "WAPE": 1.0681,
+        "R2": -0.3103
       },
       "test": {
-        "MAE": 21.3255,
-        "RMSE": 87.8207,
-        "WAPE": 0.8563,
-        "R2": 0.1315
+        "MAE": 21.251,
+        "RMSE": 87.5115,
+        "WAPE": 0.8571,
+        "R2": 0.1293
       }
     },
     "RollingMean8W_Baseline": {
       "val": {
-        "MAE": 25.5611,
-        "RMSE": 87.6733,
-        "WAPE": 1.2454,
-        "R2": -0.1286
+        "MAE": 25.4476,
+        "RMSE": 87.3541,
+        "WAPE": 1.243,
+        "R2": -0.1309
       },
       "test": {
-        "MAE": 18.1196,
-        "RMSE": 68.9476,
-        "WAPE": 0.7276,
-        "R2": 0.4647
+        "MAE": 18.0425,
+        "RMSE": 68.6635,
+        "WAPE": 0.7277,
+        "R2": 0.464
       }
     },
     "TwoStageWeekly": {
       "val": {
-        "MAE": 16.3641,
-        "RMSE": 70.9412,
-        "WAPE": 0.7973,
-        "R2": 0.2611
+        "MAE": 16.575,
+        "RMSE": 71.3925,
+        "WAPE": 0.8096,
+        "R2": 0.2446
       },
       "test": {
-        "MAE": 15.9068,
-        "RMSE": 69.2821,
-        "WAPE": 0.6387,
-        "R2": 0.4595
+        "MAE": 15.8949,
+        "RMSE": 68.9868,
+        "WAPE": 0.6411,
+        "R2": 0.4589
       },
-      "sale_probability_threshold": 0.7
+      "sale_probability_threshold": 0.75
     },
     "HistGB_L1": {
       "val": {
-        "MAE": 16.4062,
-        "RMSE": 71.2749,
-        "WAPE": 0.7993,
-        "R2": 0.2541
+        "MAE": 16.4931,
+        "RMSE": 71.2931,
+        "WAPE": 0.8056,
+        "R2": 0.2467
       },
       "test": {
-        "MAE": 15.9307,
-        "RMSE": 70.9884,
-        "WAPE": 0.6397,
-        "R2": 0.4325
+        "MAE": 15.8732,
+        "RMSE": 70.5444,
+        "WAPE": 0.6402,
+        "R2": 0.4342
       }
     },
     "Daily_TwoStageDemand_SummedToWeekly": {
       "val": {},
       "test": {
-        "MAE": 18.4476,
-        "RMSE": 76.6097,
-        "WAPE": 0.7408,
-        "R2": 0.3391
+        "MAE": 19.141,
+        "RMSE": 77.2662,
+        "WAPE": 0.772,
+        "R2": 0.3213
       }
     }
   },

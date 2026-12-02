@@ -1,10 +1,10 @@
 {
   "input_file": "data/processed/product_daily_demand.parquet",
   "low_frequency_filter": {
-    "products_before": 4721,
+    "products_before": 4716,
     "products_after": 3268,
-    "products_removed": 1453,
-    "rows_before": 3488819,
+    "products_removed": 1448,
+    "rows_before": 3485124,
     "rows_after": 2415052,
     "min_active_days_threshold": 10
   },
@@ -34,8 +34,8 @@
   "demand_distribution_by_split": {
     "train": {
       "count": 1192820.0,
-      "mean": 4.6455,
-      "std": 58.0356,
+      "mean": 4.6174,
+      "std": 57.7767,
       "min": 0.0,
       "25%": 0.0,
       "50%": 0.0,
@@ -44,8 +44,8 @@
     },
     "val": {
       "count": 294120.0,
-      "mean": 3.0669,
-      "std": 26.8672,
+      "mean": 3.06,
+      "std": 26.8073,
       "min": 0.0,
       "25%": 0.0,
       "50%": 0.0,
@@ -54,8 +54,8 @@
     },
     "test": {
       "count": 928112.0,
-      "mean": 3.6023,
-      "std": 26.6586,
+      "mean": 3.5874,
+      "std": 26.5239,
       "min": 0.0,
       "25%": 0.0,
       "50%": 0.0,

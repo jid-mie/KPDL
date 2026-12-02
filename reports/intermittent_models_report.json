@@ -3,11 +3,11 @@
   "evaluation_mode": "one_step_ahead_rolling",
   "daily_reference_model": "TwoStageDemand",
   "prediction_artifact": {
-    "sha256": "4733759b393313b47d97506d05085e27c1f3f8a14bb431c199d25b48b4643642",
+    "sha256": "e1e77a88e01924574206b5d07597e505b627dd9fae19eca3a58abd4079f23729",
     "split_sha256": {
-      "train": "c1a0b018d4432716d55a569e2077167e515c10c2f5b648df475362e3516738ce",
-      "val": "e38cdc4247bd1beea7dca7fa7494dfe9916292389d1ae37e0d45bacbd104a7a4",
-      "test": "c02a4e8b1427e40de13f375afe29a59fa179217ad52613a02b95be12d5d32b15"
+      "train": "954a746c07264f9c571fca87d3226f41f1796919913951db8dbbeaaf45c84579",
+      "val": "037f065162b624f925bc7b6ffb4d67132fa4dd78ab95d1b9f440e7ff387e9b57",
+      "test": "6ab740b39fff584030ba71fdd4a01fc141db6706f30fdca12a860f8bb0b3ed6d"
     }
   },
   "best_hyperparameters": {
@@ -20,38 +20,38 @@
     }
   },
   "validation_wape": {
-    "croston": 1.93748,
-    "tsb": 1.37321
+    "croston": 1.9346,
+    "tsb": 1.3723
   },
   "test_metrics": {
     "Croston": {
-      "MAE": 5.56153,
-      "RMSE": 26.24122,
-      "WAPE": 1.54387,
-      "R2": 0.03107
+      "MAE": 5.53856,
+      "RMSE": 26.11664,
+      "WAPE": 1.54388,
+      "R2": 0.03047
     },
     "TSB": {
-      "MAE": 4.53151,
-      "RMSE": 25.73522,
-      "WAPE": 1.25794,
-      "R2": 0.06807
+      "MAE": 4.51242,
+      "RMSE": 25.60771,
+      "WAPE": 1.25784,
+      "R2": 0.06789
     },
     "TwoStageDemand": {
-      "MAE": 3.24388,
-      "RMSE": 25.27408,
-      "WAPE": 0.9005,
-      "R2": 0.10117
+      "MAE": 3.24477,
+      "RMSE": 25.2271,
+      "WAPE": 0.90448,
+      "R2": 0.09539
     },
     "Lag1_Baseline": {
-      "MAE": 5.23882,
-      "RMSE": 34.60687,
-      "WAPE": 1.45429,
-      "R2": -0.68519
+      "MAE": 5.21507,
+      "RMSE": 34.42957,
+      "WAPE": 1.45371,
+      "R2": -0.68496
     }
   },
   "discussion": [
     "Croston (1972) updates demand size and inter-demand interval only when positive sales occur, keeping forecasts flat during zero runs.",
-    "TSB updates the demand probability each day and achieved test WAPE 1.25794.",
-    "The selected daily model, TwoStageDemand, achieved test WAPE 0.90050 on the same product/date keys."
+    "TSB updates the demand probability each day and achieved test WAPE 1.25784.",
+    "The selected daily model, TwoStageDemand, achieved test WAPE 0.90448 on the same product/date keys."
   ]
 }
